@@ -6,7 +6,9 @@ import { events } from '@/lib/events';
 import { getOrCreateInboxPipeline } from '@/lib/inbox-pipeline';
 import { LeadSchema } from '@/lib/schemas';
 
+const PUBLIC_TOKEN_BYTES = 32;
 
+const LEAD_RATE_LIMIT = { max: 3, windowMs: 60_000 };
 
 export async function POST(request: Request): Promise<Response> {
   const ip =
@@ -14,7 +16,7 @@ export async function POST(request: Request): Promise<Response> {
     request.headers.get('x-real-ip') ??
     'unknown';
 
-  const rateStatus = rateLimiter.check(`public-lead:${ip}`, 3, 60_000);
+  const rateStatus = rateLimiter.check(`public-lead:${ip}`, LEAD_RATE_LIMIT.max, LEAD_RATE_LIMIT.windowMs);
   if (rateStatus.limited) {
     return NextResponse.json(
       { error: 'Слишком много заявок. Попробуйте позже.' },
@@ -26,9 +28,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const body = await request.json().catch(() => null);
-  if (!body) {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
-  }
+  if (!body) return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
 
   const parsed = LeadSchema.safeParse(body);
   if (!parsed.success) {
@@ -38,32 +38,24 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const { slug, name, phone, email, message } = parsed.data;
+  const { slug, name, phone, email, message, source } = parsed.data;
 
   try {
     const org = await prisma.organization.findUnique({
       where: { publicSlug: slug },
       select: { id: true, isActive: true },
     });
-
     if (!org || !org.isActive) {
-      return NextResponse.json(
-        { error: 'Организация недоступна' },
-        { status: 404 },
-      );
+      return NextResponse.json({ error: 'Организация недоступна' }, { status: 404 });
     }
 
     const inbox = await getOrCreateInboxPipeline(org.id);
     const firstStage = inbox.stages[0];
-
     if (!firstStage) {
-      return NextResponse.json(
-        { error: 'Воронки не настроены' },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: 'Воронки не настроены' }, { status: 400 });
     }
 
-    const publicToken = randomBytes(32).toString('base64url');
+    const publicToken = randomBytes(PUBLIC_TOKEN_BYTES).toString('base64url');
 
     const result = await prisma.$transaction(async (tx) => {
       const contact = await tx.contact.create({
@@ -86,6 +78,7 @@ export async function POST(request: Request): Promise<Response> {
           budget: 0,
           priority: 'MEDIUM',
           publicToken,
+          source: source || null, 
           contacts: { connect: { id: contact.id } },
         },
       });
@@ -103,7 +96,7 @@ export async function POST(request: Request): Promise<Response> {
           rawPayload: {
             ip,
             userAgent: request.headers.get('user-agent') ?? null,
-            source: 'public-lead-form',
+            formType: 'public-lead-form', 
           },
         },
       });
@@ -131,9 +124,6 @@ export async function POST(request: Request): Promise<Response> {
     );
   } catch (error: unknown) {
     console.error('[PUBLIC_LEAD_ERROR]', { slug, ip, error });
-    return NextResponse.json(
-      { error: 'Не удалось создать заявку' },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: 'Не удалось создать заявку' }, { status: 500 });
   }
 }

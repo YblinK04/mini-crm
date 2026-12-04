@@ -5,13 +5,17 @@ import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTodayTasks, type ToggleTarget } from './useTasks';
 import { TaskGroup } from './TaskGroup';
-import { TaskQuickForm } from './TaskQuikForm';
+import { TaskQuikForm } from './TaskQuikForm';
 import { TaskDeleteConfirmDialog } from './TaskDeleteConfiirmDialog';
 import { useDeferredDelete } from './useDefferedDelete';
 import type { TaskJSON } from './api';
 import { useState } from 'react';
 
-export function TodayView() {
+type TodayViewProps = {
+  onEditTask?: (task: TaskJSON) => void;
+};
+
+export function TodayView({ onEditTask}: TodayViewProps) {
   const {
     data,
     isLoading,
@@ -91,7 +95,7 @@ export function TodayView() {
 
   return (
     <div className="space-y-6">
-      <TaskQuickForm isPending={create.isPending} onSubmit={handleCreate} />
+      <TaskQuikForm isPending={create.isPending} onSubmit={handleCreate} />
 
       {isEmpty ? (
         <div className="rounded-xl border border-dashed border-muted-foreground/20 py-12 text-center text-sm text-muted-foreground">
@@ -107,6 +111,7 @@ export function TodayView() {
             onRequestDelete={handleRequestDelete}
             onCancelDelete={cancel}
             pendingIds={pendingIds}
+            onEditTask={onEditTask}
           />
           <TaskGroup
             title="Сегодня"
@@ -115,6 +120,7 @@ export function TodayView() {
             onRequestDelete={handleRequestDelete}
             onCancelDelete={cancel}
             pendingIds={pendingIds}
+            onEditTask={onEditTask}
           />
           <TaskGroup
             title="Позже"
@@ -123,6 +129,7 @@ export function TodayView() {
             onRequestDelete={handleRequestDelete}
             onCancelDelete={cancel}
             pendingIds={pendingIds}
+            onEditTask={onEditTask}
           />
         </>
       )}

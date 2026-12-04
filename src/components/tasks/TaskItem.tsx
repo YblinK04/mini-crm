@@ -9,6 +9,7 @@ import {
   Briefcase,
   ArrowUpRight,
   Undo2,
+  Pencil,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,7 @@ interface TaskItemProps {
   onCancelDelete: (id: string) => void;
   isPendingDelete?: boolean;
   variant?: 'default' | 'overdue';
- 
+  onEdit?: (task: TaskJSON) => void;
   alwaysShowDelete?: boolean;
 }
 
@@ -72,6 +73,7 @@ function TaskItemInner({
   isPendingDelete = false,
   variant = 'default',
   alwaysShowDelete = false,
+  onEdit,
 }: TaskItemProps) {
   const router = useRouter();
 
@@ -182,6 +184,27 @@ function TaskItemInner({
                 className="h-3.5 w-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
                 aria-hidden="true"
               />
+            )}
+
+            {onEdit && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={(e) => {
+                  stop(e);
+                  onEdit(task);
+                }}
+                aria-label="Редактировать"
+                className={cn(
+                  'h-7 w-7 text-muted-foreground transition-opacity hover:text-primary',
+                  alwaysShowDelete
+                    ? 'opacity-100'
+                    : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100',
+                )}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
             )}
 
             <Button

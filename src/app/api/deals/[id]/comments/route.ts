@@ -6,6 +6,49 @@ type CommentContext = {
   params: Promise<{ id: string }>;
 };
 
+export async function GET(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await auth();
+  if (!session?.user?.organizationId) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const { id: dealId } = await params;
+
+  try {
+    const deal = await prisma.deal.findFirst({
+      where: { id: dealId, organizationId: session.user.organizationId },
+      select: { id: true },
+    });
+    
+    if (!deal) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+
+    const activities = await prisma.activityLog.findMany({
+      where: { dealId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true,
+        type: true, 
+        content: true,
+        metadata: true,
+        createdAt: true,
+        user: {
+          select: { id: true, name: true, email: true, role: true },
+        },
+      },
+    });
+
+    return NextResponse.json({ activities });
+  } catch (error) {
+    console.error('[DEAL_ACTIVITY_GET_ERROR]', error);
+    return NextResponse.json({ error: 'Failed' }, { status: 500 });
+  }
+}
 
 export const POST = auth(async (req, ctx) => {
   const userId = req.auth?.user?.id;

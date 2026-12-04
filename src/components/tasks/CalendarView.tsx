@@ -10,7 +10,11 @@ import { Button } from '@/components/ui/button';
 import { useCalendarTasks } from './useTasks';
 import type { TaskJSON } from './api';
 
-export function CalendarView() {
+type CalendarViewProps = {
+  onEditTask?: (task: TaskJSON) => void;
+};
+
+export function CalendarView({ onEditTask }: CalendarViewProps) {
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(
     new Date(),
   );
@@ -128,6 +132,7 @@ export function CalendarView() {
                 onRequestDelete={handleRequestDelete}
                 onCancelDelete={() => {}}
                 alwaysShowDelete
+                onEdit={onEditTask}
               />
             ))}
           </div>

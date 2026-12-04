@@ -15,6 +15,7 @@ export type TaskJSON = Omit<
 export interface TodayTasks {
   overdue: TaskJSON[];
   today: TaskJSON[];
+  tomorrow: TaskJSON[];
   later: TaskJSON[];
 }
 

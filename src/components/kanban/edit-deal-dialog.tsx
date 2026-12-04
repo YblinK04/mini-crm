@@ -22,6 +22,15 @@ import { Form } from '@/components/ui/form';
 import { Button } from '@/components/ui/button';
 import { Trash2 } from 'lucide-react';
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+
 import { CRMTextField } from './crm-text-field';
 import { CRMPrioritySelect } from './crm-priority-select';
 import { CustomFieldsSection } from './custom-field-section';
@@ -72,6 +81,7 @@ export function EditDealDialog({
         priority: payload.priority,
         customFields: payload.customFields,
         contactIds: payload.contactIds,
+        channel: payload.channel, 
       });
     },
     [updateDeal],
@@ -107,11 +117,8 @@ export function EditDealDialog({
     });
   };
 
-  // Сохранённый контакт (из БД), а не выбранный в форме
   const persistedContact = deal?.contacts?.[0] ?? null;
 
-  // Пользователь сменил контакт в форме, но не сохранил —
-  // блокировка старого контакта уже неактуальна
   const contactChangedButUnsaved =
     persistedContact !== null &&
     selectedContactId !== persistedContact.id &&
@@ -206,6 +213,35 @@ export function EditDealDialog({
                     control={form.control}
                     disabled={isSubmitting}
                   />
+
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground/50 tracking-widest block">
+                      Канал общения
+                    </Label>
+                    <Select
+                      value={form.watch('channel') || 'none'}
+                      onValueChange={(val) =>
+                        form.setValue(
+                          'channel',
+                          val === 'none' ? null : val,
+                          { shouldDirty: true },
+                        )
+                      }
+                      disabled={isSubmitting}
+                    >
+                      <SelectTrigger className="h-9">
+                        <SelectValue placeholder="Выберите канал..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Не указан</SelectItem>
+                        <SelectItem value="TELEGRAM">Telegram</SelectItem>
+                        <SelectItem value="WHATSAPP">WhatsApp</SelectItem>
+                        <SelectItem value="PHONE">Телефон</SelectItem>
+                        <SelectItem value="MEETING">Встреча</SelectItem>
+                        <SelectItem value="CRM_CHAT">Чат CRM (PWA)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
 
                   <CustomFieldsSection
                     control={form.control}

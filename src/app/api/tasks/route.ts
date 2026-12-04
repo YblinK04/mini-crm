@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { taskService } from '@/services/task.service';
 import { CreateTaskSchema } from '@/lib/schemas';
 import { NotFoundError } from '@/lib/errors';
-
+import { logDealActivity } from '@/services/activity.service'; // <-- ДОБАВЛЕН ИМПОРТ
 
 const TasksQuerySchema = z
   .object({
@@ -145,6 +145,22 @@ export async function POST(request: Request): Promise<Response> {
       session.user.organizationId,
       session.user.id,
     );
+
+ 
+    if (task.dealId) {
+      await logDealActivity({
+        dealId: task.dealId,
+        userId: session.user.id,
+        type: 'TASK_CREATED',
+        content: `Создана задача: «${task.title}»`,
+        metadata: { 
+          taskId: task.id, 
+          taskTitle: task.title,
+          dueAt: task.dueAt?.toISOString() ?? null,
+        },
+      });
+    }
+
     return NextResponse.json(task, { status: 201 });
   } catch (error: unknown) {
     if (error instanceof NotFoundError) {

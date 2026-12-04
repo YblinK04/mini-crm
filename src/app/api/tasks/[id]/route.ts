@@ -1,9 +1,10 @@
-
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
 import { taskService } from '@/services/task.service';
 import { NotFoundError } from '@/lib/errors';
+import { logDealActivity } from '@/services/activity.service';
 
 const IdSchema = z.string().cuid();
 
@@ -30,8 +31,40 @@ export async function PATCH(
   const { organizationId } = session.user;
 
   try {
-    const task = await taskService.update(idParsed.data, organizationId, body);
-    return NextResponse.json(task);
+    const existingTask = await prisma.task.findFirst({
+      where: { id: idParsed.data, organizationId },
+      select: {
+        id: true,
+        title: true,
+        dealId: true,
+        completedAt: true,
+      },
+    });
+
+    if (!existingTask) {
+      return NextResponse.json({ error: 'Задача не найдена' }, { status: 404 });
+    }
+
+    const updatedTask = await taskService.update(idParsed.data, organizationId, body);
+
+    if (
+      updatedTask.dealId &&
+      body.completedAt &&
+      !existingTask.completedAt
+    ) {
+      await logDealActivity({
+        dealId: updatedTask.dealId,
+        userId: session.user.id,
+        type: 'TASK_COMPLETED',
+        content: `Задача выполнена: «${updatedTask.title}»`,
+        metadata: {
+          taskId: updatedTask.id,
+          taskTitle: updatedTask.title,
+        },
+      });
+    }
+
+    return NextResponse.json(updatedTask);
   } catch (error) {
     if (error instanceof NotFoundError) {
       return NextResponse.json({ error: error.message }, { status: 404 });
@@ -62,7 +95,37 @@ export async function DELETE(
   const { organizationId } = session.user;
 
   try {
+    
+    const taskToDelete = await prisma.task.findFirst({
+      where: { id: idParsed.data, organizationId },
+      select: {
+        id: true,
+        title: true,
+        dealId: true,
+      },
+    });
+
+    if (!taskToDelete) {
+      return NextResponse.json({ error: 'Задача не найдена' }, { status: 404 });
+    }
+
     await taskService.delete(idParsed.data, organizationId);
+
+   
+    if (taskToDelete.dealId) {
+      await logDealActivity({
+        dealId: taskToDelete.dealId,
+        userId: session.user.id,
+        type: 'TASK_DELETED',
+        content: `Задача удалена: «${taskToDelete.title}»`,
+        metadata: {
+          taskId: taskToDelete.id,
+          taskTitle: taskToDelete.title,
+        },
+      });
+    }
+    
+
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof NotFoundError) {

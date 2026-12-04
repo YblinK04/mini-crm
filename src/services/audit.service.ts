@@ -80,8 +80,6 @@ export class AuditService {
     try {
       const { ipAddress, userAgent } = await this.getRequestMetadata();
 
-      // При наличии metadata — чистим чувствительные ключи.
-      // Перегрузка гарантирует JsonObject на выходе.
       const cleanMetadata = metadata
         ? scrubSensitiveData(metadata)
         : undefined;

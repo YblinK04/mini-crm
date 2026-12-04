@@ -87,7 +87,9 @@ export class DealService {
         data: {
           dealId: deal.id,
           userId,
-          content: `Сделка успешно открыта. Начальный бюджет: ${validated.budget / 100} ₽.`,
+          type: 'DEAL_CREATED',
+          content: `Создана сделка с бюджетом ${(validated.budget / 100).toLocaleString('ru-RU')} ₽`,
+          metadata: { initialBudget: validated.budget },
         },
       });
 
@@ -123,7 +125,9 @@ export class DealService {
           data: {
             dealId: id,
             userId,
-            content: `Бюджет изменен: ${existingDeal.budget / 100} ₽ → ${updateData.budget / 100} ₽`,
+            type: 'BUDGET_CHANGED',
+            content: `Бюджет изменен: ${(existingDeal.budget / 100).toLocaleString('ru-RU')} ₽ → ${(updateData.budget / 100).toLocaleString('ru-RU')} ₽`,
+            metadata: { from: existingDeal.budget, to: updateData.budget },
           },
         });
       }
@@ -145,7 +149,9 @@ export class DealService {
           data: {
             dealId: id,
             userId,
+            type: 'STAGE_CHANGED',
             content: `Этап изменён: «${oldName}» → «${newName}»`,
+            metadata: { fromName: oldName, toName: newName },
           },
         });
       }
@@ -170,6 +176,11 @@ export class DealService {
         },
       });
     });
+
+    if (!updated) {
+      throw new Error('Не удалось обновить сделку');
+    }
+
     if (willChangeStage) {
       const newStage = await this.prisma.stage.findUnique({
         where: { id: updated.stageId },
@@ -222,9 +233,7 @@ export class DealService {
     });
 
     if (!targetStage) {
-      throw new Error(
-        'Целевой этап не найден в указанной воронке продаж',
-      );
+      throw new Error('Целевой этап не найден в указанной воронке продаж');
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -282,7 +291,15 @@ export class DealService {
           data: {
             dealId: deal.id,
             userId,
-            content: `Этап изменен: "${deal.stage.name}" → "${targetStage.name}"`,
+            type: 'STAGE_CHANGED',
+            content: `Этап: «${deal.stage?.name ?? 'Неизвестно'}» → «${targetStage.name}»`,
+            metadata: {
+              field: 'stage',
+              fromId: deal.stageId,
+              fromName: deal.stage?.name ?? 'Неизвестно',
+              toId: targetStage.id,
+              toName: targetStage.name,
+            },
           },
         });
       }
@@ -296,9 +313,14 @@ export class DealService {
           stageId: newStageId,
           order: newOrder,
           pipelineId: data.pipelineId,
+          ...(oldStageId !== newStageId && { stageEnteredAt: new Date() }),
         },
       });
     });
+
+    if (!updated) {
+      throw new Error('Не удалось обновить сделку');
+    }
 
     if (deal.stageId !== data.newStageId) {
       await this.emitStageChanged({

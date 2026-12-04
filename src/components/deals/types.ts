@@ -13,6 +13,7 @@ export interface DealSavePayload {
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
   customFields: Record<string, string>;
   contactIds?: string[];
+  channel?: string | null; 
 }
 
 export interface WebChatStatus {

@@ -31,6 +31,7 @@ export interface UpdateDealPayload {
   companyId?: string | null; 
   contactIds?: string[];   
   customFields?: Record<string, string>; 
+   channel?: string | null;
 }
 
 export interface DeleteDealPayload { 
@@ -91,6 +92,9 @@ export function useDealMutations(pipelineId: string) {
         companyId: null, 
         company: null, 
         contacts: [], 
+        
+        channel: null,                          
+        stageEnteredAt: new Date(),
         assignee: null,
         publicToken: null,
         chatClosedAt: null

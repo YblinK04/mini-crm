@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { pipelineService } from '@/services/pipeline.service';
 import { CreatePipelineSchema } from '@/lib/schemas';
-
+import { logPipelineAudit } from '@/services/pipeline-audit.service'; // <-- 1. ДОБАВЛЯЕМ ИМПОРТ
 
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -14,7 +14,7 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    const { organizationId } = session.user;
+    const { organizationId, id: userId } = session.user;
 
     const body = await request.json().catch(() => null);
     if (!body) {
@@ -36,6 +36,14 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const newPipeline = await pipelineService.create(validatedFields.data, organizationId);
+
+    await logPipelineAudit({
+      organizationId,
+      pipelineId: newPipeline.id,
+      userId: userId || null,
+      action: 'PIPELINE_CREATED',
+      metadata: { name: newPipeline.name },
+    });
 
     return NextResponse.json(newPipeline, { status: 201 });
 

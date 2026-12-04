@@ -26,14 +26,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { EditStageDialog } from './EditStageDialog';
+import { isStuckByDate } from '@/lib/stuck-deals';
 
 const DEFAULT_STAGE_COLOR = '#3b82f6';
 
 interface KanbanColumnProps {
   stage: KanbanStage;
+  isLastStage?: boolean;
 }
 
-export function KanbanColumn({ stage }: KanbanColumnProps) {
+export function KanbanColumn({ stage, isLastStage = false }: KanbanColumnProps) {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditStageOpen, setIsEditStageOpen] = useState(false);
 
@@ -122,9 +124,17 @@ export function KanbanColumn({ stage }: KanbanColumnProps) {
         <div className="flex-1 overflow-y-auto space-y-3 pr-1 py-1 min-h-[150px] flex flex-col justify-start relative scrollbar-thin">
           {stage.deals && stage.deals.length > 0 ? (
             <SortableContext items={dealIds} strategy={verticalListSortingStrategy}>
-              {stage.deals.map((deal: KanbanDeal, idx: number) => (
-                <TaskCard key={deal.id} deal={deal} index={idx} />
-              ))}
+              {stage.deals.map((deal: KanbanDeal, idx: number) => {
+                const stuck = !isLastStage && isStuckByDate(deal.stageEnteredAt);
+                return (
+                  <TaskCard
+                    key={deal.id}
+                    deal={deal}
+                    index={idx}
+                    isStuck={stuck}
+                  />
+                );
+              })}
             </SortableContext>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-muted-foreground/10 rounded-xl p-6 text-center my-auto">

@@ -57,7 +57,7 @@ export function BlockContactButton({
       queryClient.invalidateQueries({ queryKey: ['inbox-pipeline-count'] });
       queryClient.invalidateQueries({ queryKey: ['contacts'] });
       queryClient.invalidateQueries({ queryKey: ['deals'] });
-      queryClient.invalidateQueries({ queryKey: ['pipelines'] });   // ⬅️ добавлено
+      queryClient.invalidateQueries({ queryKey: ['pipelines'] });  
       queryClient.invalidateQueries({ queryKey: ['pipelines-with-stages'] });
       if (dealId) {
         queryClient.invalidateQueries({ queryKey: ['deal', dealId] });

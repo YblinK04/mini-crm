@@ -23,6 +23,8 @@ import {
 import { useDealMessages } from './useMessage';
 import { useChatChannel, type OutChannel } from './useChatChannel';
 import { MessageBubble } from './MessageBubble';
+import { QuickReplies } from './QuiсkReplies';
+import { TransferChannelPopover } from './TransferChannelDialog';
 
 interface ChatProps {
   dealId: string;
@@ -41,6 +43,7 @@ export function Chat({
 }: ChatProps) {
   const { data: messages = [], isLoading, send } = useDealMessages(dealId);
   const [text, setText] = useState('');
+  const [isTransferOpen, setIsTransferOpen] = useState(false);
 
   const {
     outChannel,
@@ -134,6 +137,14 @@ export function Chat({
     }
   };
 
+  const handleQuickReplySelect = (replyText: string) => {
+    setText((prev) => {
+      const trimmedPrev = prev.trim();
+      return trimmedPrev ? `${trimmedPrev} ${replyText}` : replyText;
+    });
+    setTimeout(() => textareaRef.current?.focus(), 50);
+  };
+
   const canSend = Boolean(text.trim()) && Boolean(outChannel);
 
   return (
@@ -143,37 +154,45 @@ export function Chat({
           Чат {messages.length > 0 && `(${messages.length})`}
         </span>
 
-        {showChannelPicker && (
-          <Select
-            value={outChannel ?? ''}
-            onValueChange={(v) => setOutChannel(v as OutChannel)}
-          >
-            <SelectTrigger
-              className="h-7 w-auto gap-1 text-[11px] rounded-md px-2"
-              aria-label="Выбор канала для ответа"
+        <div className="flex items-center gap-1">
+          {showChannelPicker && (
+            <Select
+              value={outChannel ?? ''}
+              onValueChange={(v) => setOutChannel(v as OutChannel)}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {availableChannels.includes('TELEGRAM') && (
-                <SelectItem value="TELEGRAM">
-                  <span className="flex items-center gap-1.5">
-                    <MessageCircle className="h-3 w-3" aria-hidden="true" />
-                    Telegram
-                  </span>
-                </SelectItem>
-              )}
-              {availableChannels.includes('WEB') && (
-                <SelectItem value="WEB">
-                  <span className="flex items-center gap-1.5">
-                    <Globe className="h-3 w-3" aria-hidden="true" />
-                    Веб-чат
-                  </span>
-                </SelectItem>
-              )}
-            </SelectContent>
-          </Select>
-        )}
+              <SelectTrigger
+                className="h-7 w-auto gap-1 text-[11px] rounded-md px-2"
+                aria-label="Выбор канала для ответа"
+              >
+                <SelectValue placeholder="Канал" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableChannels.includes('TELEGRAM') && (
+                  <SelectItem value="TELEGRAM">
+                    <span className="flex items-center gap-1.5">
+                      <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                      Telegram
+                    </span>
+                  </SelectItem>
+                )}
+                {availableChannels.includes('WEB') && (
+                  <SelectItem value="WEB">
+                    <span className="flex items-center gap-1.5">
+                      <Globe className="h-3 w-3" aria-hidden="true" />
+                      Веб-чат
+                    </span>
+                  </SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+          )}
+
+          <TransferChannelPopover
+            dealId={dealId}
+            open={isTransferOpen}
+            onOpenChange={setIsTransferOpen}
+          />
+        </div>
       </div>
 
       <div
@@ -203,19 +222,23 @@ export function Chat({
       </div>
 
       <div className="flex items-end gap-2 shrink-0 pt-1">
+        <QuickReplies onSelect={handleQuickReplySelect} />
+
         <Textarea
           ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKey}
           placeholder={
-            noChannelAvailable
-              ? 'Нет активного канала для ответа'
-              : 'Написать сообщение... (Enter — отправить)'
+            !outChannel && !showChannelPicker
+              ? 'Нет доступных каналов для ответа'
+              : !outChannel
+                ? 'Выберите канал выше для отправки'
+                : 'Написать сообщение... (Enter — отправить)'
           }
           aria-label="Текст сообщения"
           rows={1}
-          disabled={noChannelAvailable}
+          disabled={!outChannel && !showChannelPicker}
           className="min-h-[40px] max-h-[120px] flex-1 resize-none text-xs rounded-xl bg-background"
         />
         <Button

@@ -13,7 +13,7 @@ interface TaskGroupProps {
   onRequestDelete: (task: TaskJSON) => void;
   onCancelDelete: (id: string) => void;
   pendingIds: Set<string>;
-  
+  onEditTask?: (task: TaskJSON) => void;
   alwaysShowDelete?: boolean;
 }
 
@@ -26,6 +26,7 @@ export function TaskGroup({
   onCancelDelete,
   pendingIds,
   alwaysShowDelete = false,
+  onEditTask,
 }: TaskGroupProps) {
   if (tasks.length === 0) return null;
 
@@ -48,6 +49,7 @@ export function TaskGroup({
             onRequestDelete={onRequestDelete}
             onCancelDelete={onCancelDelete}
             alwaysShowDelete={alwaysShowDelete}
+            onEdit={onEditTask}
           />
         ))}
       </div>

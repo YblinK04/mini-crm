@@ -38,6 +38,10 @@ type PrismaDealRow = Prisma.DealGetPayload<{
     organizationId: true;
     customFields: true;
     createdAt: true;
+    channel: true;
+
+    stageEnteredAt: true; 
+    
     updatedAt: true;
     company: { select: { name: true } };
     contacts: { select: { id: true; firstName: true; phone: true; blockedAt: true; } };
@@ -54,6 +58,10 @@ type StageDTO = Stage & {
   deals: DealDTO[];
   autoTaskTitle: string | null;
   autoTaskDays: number | null;
+  isInbox: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  isFinal: boolean
 };
 
 export interface PipelineDataDTO
@@ -61,6 +69,7 @@ export interface PipelineDataDTO
   createdAt: Date;
   updatedAt: Date;
   stages: StageDTO[];
+  
 }
 
 export class PipelineService {
@@ -152,7 +161,9 @@ export class PipelineService {
                     organizationId: true,
                     customFields: true,
                     createdAt: true,
+                    stageEnteredAt: true,
                     updatedAt: true,
+                    channel: true,
                     chatClosedAt: true,         
                     publicToken: true,
                     company: { select: { name: true } },
@@ -200,6 +211,7 @@ export class PipelineService {
           ...stage,
           totalBudget: budgetMap.get(stage.id) ?? 0,
           deals,
+          isInbox: pipeline.isInbox,
         };
       });
 

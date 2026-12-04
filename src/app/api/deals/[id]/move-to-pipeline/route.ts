@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { events } from '@/lib/events';
+import { logDealActivity } from '@/services/activity.service'; // <-- ДОБАВЛЕН ИМПОРТ
 
 const MoveSchema = z.object({
   pipelineId: z.string().cuid(),
@@ -57,6 +58,22 @@ export async function POST(
       data: {
         pipelineId: targetPipeline.id,
         stageId: firstStage.id,
+        stageEnteredAt: new Date(),
+      },
+    });
+
+   
+    await logDealActivity({
+      dealId: updated.id,
+      userId: session.user.id,
+      type: 'STAGE_CHANGED',
+      content: `Переведена в воронку «${targetPipeline.name}», этап «${firstStage.name}»`,
+      metadata: {
+        field: 'pipeline',
+        toPipelineId: targetPipeline.id,
+        toPipelineName: targetPipeline.name,
+        toStageId: firstStage.id,
+        toStageName: firstStage.name,
       },
     });
 

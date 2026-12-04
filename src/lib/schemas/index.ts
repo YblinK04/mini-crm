@@ -3,7 +3,21 @@ import { z } from 'zod';
 
 export const UserRoleEnum = z.enum(["OWNER", "ADMIN", "MANAGER"]);
 export const DealPriorityEnum = z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']);
-export const ActivityTypeEnum = z.enum(['NOTE', 'SYSTEM_STAGE', 'SYSTEM_BUDGET', 'SYSTEM_TASK']);
+export const ActivityTypeEnum = z.enum([
+  'NOTE',
+  'DEAL_CREATED',
+  'TITLE_CHANGED',
+  'BUDGET_CHANGED',
+  'PRIORITY_CHANGED',
+  'DESCRIPTION_CHANGED',
+  'STAGE_CHANGED',
+  'CHANNEL_CHANGED',
+  'TASK_CREATED',
+  'TASK_COMPLETED',
+  'TASK_DELETED',
+  'DEAL_ARCHIVED',
+]);export const DealChannelEnum = z.enum(['TELEGRAM', 'WHATSAPP', 'PHONE', 'MEETING', 'CRM_CHAT']);
+
 
 const optionalText = (max: number) =>
   z
@@ -107,6 +121,8 @@ export const CreateCompanySchema = z.object({
   consent: z.boolean().refine((v) => v === true, {
     message: 'Необходимо согласие на обработку данных',
   }),
+  source: z.string().max(100).optional().nullable(),
+
 });
 
 export const ContactSchema = z.object({
@@ -184,7 +200,8 @@ export const CreateDealSchema = z.object({
   pipelineId: z.string().cuid('Некорректный формат ID воронки'),
   stageId: z.string().cuid('Некорректный формат ID этапа'),
   companyId: z.string().cuid().optional().nullable(),
-  
+  channel: DealChannelEnum.optional().nullable(),
+
   contactIds: z
     .array(z.string().cuid())
     .max(30, "Нельзя привязать более 30 контактов одновременно")
@@ -210,6 +227,8 @@ export const CreateDealSchema = z.object({
 
 export const UpdateDealSchema = CreateDealSchema.partial().extend({
   id: z.string().cuid('Некорректный формат ID сделки'),
+  channel: z.enum(['TELEGRAM', 'WHATSAPP', 'PHONE', 'MEETING', 'CRM_CHAT']).optional().nullable(),
+
 });
 
 export const MoveDealSchema = z.object({

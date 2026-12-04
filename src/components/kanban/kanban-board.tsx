@@ -9,7 +9,7 @@ import {
 import { useDealStore, KanbanStage } from '@/store/useDealStore';
 import { useKanbanDnd } from '@/store/useKanbanDnd';
 import { KanbanColumn } from './kanban-column';
-import { PipelineDataDTO } from '@/services/pipeline.service';
+import type { SerializedPipelineDataDTO } from './types/types';
 import { Button } from '@/components/ui/button';
 import { Plus, Layers } from 'lucide-react';
 
@@ -17,7 +17,7 @@ import { CreateStageDialog } from './CreateStageDialog';
 import { useKanbanSensors } from './hooks/useKanbanSensors';
 
 interface KanbanBoardProps {
-  initialData: PipelineDataDTO;
+  initialData: SerializedPipelineDataDTO;
   initialOpenDealId?: string;
 }
 
@@ -36,7 +36,7 @@ export default function KanbanBoard({
 
   useEffect(() => {
     if (initialData) {
-      setPipelineData(initialData);
+      setPipelineData(initialData as any);
       setIsInitialized(true);
     }
   }, [initialData, setPipelineData]);
@@ -49,7 +49,7 @@ export default function KanbanBoard({
       .find((d) => d.id === initialOpenDealId);
 
     if (deal) {
-      openDealForEdit(deal);
+      openDealForEdit(deal as any);
     }
   }, [isInitialized, initialOpenDealId, initialData, openDealForEdit]);
 
@@ -70,8 +70,12 @@ export default function KanbanBoard({
   if (!isInitialized || stages.length === 0) {
     return (
       <div className="absolute inset-0 flex items-start gap-3 md:gap-4 overflow-x-auto pb-4 p-3 md:p-4 pr-8">
-        {initialData.stages.map((stage) => (
-          <KanbanColumn key={stage.id} stage={stage as KanbanStage} />
+        {initialData.stages.map((stage, index) => (
+          <KanbanColumn
+            key={stage.id}
+            stage={stage as unknown as KanbanStage}
+            isLastStage={index === initialData.stages.length - 1}
+          />
         ))}
       </div>
     );
@@ -91,7 +95,7 @@ export default function KanbanBoard({
           >
             <span 
               className="w-2 h-2 rounded-full mr-1.5" 
-              style={{ backgroundColor: stage.color }}
+              style={{ backgroundColor: stage.color || undefined }}
             />
             {stage.name}
           </Button>
@@ -109,9 +113,12 @@ export default function KanbanBoard({
           ref={boardRef}
           className="flex-1 min-h-0 flex items-start gap-3 md:gap-4 overflow-x-auto pb-4 select-none scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent p-3 md:p-4 pr-8 snap-x snap-mandatory"
         >
-          {stages.map((stage) => (
+          {stages.map((stage, index) => (
             <div key={stage.id} id={`stage-${stage.id}`} className="snap-start shrink-0">
-              <KanbanColumn stage={stage} />
+              <KanbanColumn
+                stage={stage}
+                isLastStage={index === stages.length - 1}
+              />
             </div>
           ))}
 

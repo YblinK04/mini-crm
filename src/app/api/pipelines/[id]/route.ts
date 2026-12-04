@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
+import { prisma } from '@/lib/prisma'; 
 import { pipelineService } from '@/services/pipeline.service';
 import { requireOwnerOrAdmin } from '@/lib/auth-helpers';
+import { logPipelineAudit } from '@/services/pipeline-audit.service'; 
 
 interface RouteContext {
   params: Promise<{
@@ -19,6 +21,8 @@ export async function PATCH(
     if (denied) return denied;
 
     const organizationId = session?.user?.organizationId;
+    const userId = session?.user?.id || null; 
+
     if (!organizationId) {
       return NextResponse.json({ error: 'Пользователь не авторизован' }, { status: 401 });
     }
@@ -36,6 +40,12 @@ export async function PATCH(
       if (!stageId) {
         return NextResponse.json({ error: 'Параметр stageId обязателен' }, { status: 400 });
       }
+
+      const oldStage = await prisma.stage.findFirst({
+        where: { id: String(stageId), pipeline: { organizationId } },
+        select: { name: true },
+      });
+
       const updatedStage = await pipelineService.updateStage(
         String(stageId),
         {
@@ -46,6 +56,19 @@ export async function PATCH(
         },
         organizationId
       );
+
+      await logPipelineAudit({
+        organizationId,
+        pipelineId,
+        userId,
+        action: 'STAGE_UPDATED',
+        metadata: {
+          stageId: updatedStage.id,
+          fromName: oldStage?.name ?? null,
+          toName: updatedStage.name,
+        },
+      });
+
       return NextResponse.json(updatedStage, { status: 200 });
     }
 
@@ -53,10 +76,24 @@ export async function PATCH(
       if (!name || !name.trim()) {
         return NextResponse.json({ error: 'Название колонки не может быть пустым' }, { status: 400 });
       }
+
       const newStage = await pipelineService.createStage(
         { name: String(name), color: color ? String(color) : undefined, pipelineId },
         organizationId
       );
+
+      await logPipelineAudit({
+        organizationId,
+        pipelineId,
+        userId,
+        action: 'STAGE_CREATED',
+        metadata: {
+          stageId: newStage.id,
+          name: newStage.name,
+          color: newStage.color,
+        },
+      });
+
       return NextResponse.json(newStage, { status: 201 });
     }
 
@@ -78,6 +115,8 @@ export async function DELETE(
     if (denied) return denied;
 
     const organizationId = session?.user?.organizationId;
+    const userId = session?.user?.id || null; 
+
     if (!organizationId) {
       return NextResponse.json({ error: 'Пользователь не авторизован' }, { status: 401 });
     }
@@ -94,7 +133,25 @@ export async function DELETE(
       );
     }
 
+    const stageToDelete = await prisma.stage.findFirst({
+      where: { id: stageId, pipeline: { organizationId } },
+      select: { name: true },
+    });
+
     const result = await pipelineService.deleteStage(stageId, organizationId);
+
+    if (stageToDelete) {
+      await logPipelineAudit({
+        organizationId,
+        pipelineId,
+        userId,
+        action: 'STAGE_DELETED',
+        metadata: {
+          stageId,
+          name: stageToDelete.name,
+        },
+      });
+    }
 
     return NextResponse.json(result, { status: 200 });
 

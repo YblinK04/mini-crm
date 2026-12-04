@@ -31,6 +31,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
     id: pipe.id,
     name: pipe.name,
     organizationId: pipe.organizationId,
+    isInbox: pipe.isInbox,  
     createdAt: pipe.createdAt instanceof Date ? pipe.createdAt.toISOString() : String(pipe.createdAt),
     updatedAt: pipe.updatedAt instanceof Date ? pipe.updatedAt.toISOString() : String(pipe.updatedAt),
   }));

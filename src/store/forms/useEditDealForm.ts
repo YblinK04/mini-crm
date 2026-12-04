@@ -28,6 +28,7 @@ export const editDealFormSchema = z.object({
   companyId: z.string().nullable(),
   contactIds: z.array(z.string()),
   customFieldsArray: z.array(customFieldSchema),
+  channel: z.string().nullable().optional(),
 });
 
 export type EditDealFormInputs = z.infer<typeof editDealFormSchema>;
@@ -39,7 +40,8 @@ export interface DealContact {
   phone?: string | null;
   email?: string | null;
   telegramUsername?: string | null;
-  blockedAt?: string | null;  
+  blockedAt?: string | Date | null;
+
 }
 
 export interface Deal {
@@ -53,7 +55,8 @@ export interface Deal {
   companyId: string | null;
   contacts?: DealContact[];
   customFields?: Record<string, unknown> | null;
-  chatClosedAt?: string | null;
+   chatClosedAt?: string | Date | null;
+  channel?: string | null; 
 }
 
 interface UseEditDealFormOptions {
@@ -67,6 +70,7 @@ interface UseEditDealFormOptions {
     description: string | null;
     priority: PriorityType;
     customFields: Record<string, string>;
+    channel?: string | null; 
   }) => Promise<void> | void;
   onDeleteDeal?: (payload: { dealId: string; stageId: string }) => void;
   isPending?: boolean;
@@ -103,6 +107,7 @@ export function useEditDealForm({
       companyId: deal?.companyId || null,
       contactIds: deal?.contacts?.map((c) => c.id) || [],
       customFieldsArray: mapDbFieldsToFieldsArray(deal?.customFields),
+      channel: deal?.channel || null, 
     },
     mode: 'onChange',
   });
@@ -112,21 +117,22 @@ export function useEditDealForm({
     name: 'customFieldsArray',
   });
 
-  useEffect(() => {
-    if (open && deal?.id) {
-      form.reset({
-        title: deal.title || '',
-        description: deal.description || '',
-        budget: typeof deal.budget === 'number' ? deal.budget / 100 : 0,
-        priority: deal.priority || 'MEDIUM',
-        stageId: deal.stageId,
-        pipelineId: deal.pipelineId,
-        companyId: deal.companyId || null,
-        contactIds: deal.contacts?.map((c) => c.id) || [],
-        customFieldsArray: mapDbFieldsToFieldsArray(deal.customFields),
-      });
-    }
-  }, [open, deal?.id, form]);
+ useEffect(() => {
+  if (open && deal?.id) {
+    form.reset({
+      title: deal.title || '',
+      description: deal.description || '',
+      budget: typeof deal.budget === 'number' ? deal.budget / 100 : 0,
+      priority: deal.priority || 'MEDIUM',
+      stageId: deal.stageId,
+      pipelineId: deal.pipelineId,
+      companyId: deal.companyId || null,
+      contactIds: deal.contacts?.map((c) => c.id) || [],
+      customFieldsArray: mapDbFieldsToFieldsArray(deal.customFields),
+      channel: deal.channel || null,
+    });
+  }
+}, [open, deal?.id]); 
 
   const onSubmitHandler = async (data: EditDealFormInputs) => {
     if (!deal?.id) {
@@ -156,6 +162,7 @@ export function useEditDealForm({
         description: cleanDescription,
         priority: data.priority,
         customFields: transformedCustomFields,
+        channel: data.channel, 
       });
 
       onOpenChange(false);
@@ -204,4 +211,3 @@ export function useEditDealForm({
     deleteDeal: deleteDealHandler,
   };
 }
-

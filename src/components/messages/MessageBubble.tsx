@@ -52,6 +52,19 @@ interface MessageBubbleProps {
 }
 
 export function MessageBubble({ message, onLabel }: MessageBubbleProps) {
+  const raw = (message as any).rawPayload ?? {};
+  if (raw.systemType === 'channel_transfer' && message.content) {
+    return (
+      <div className="flex items-center justify-center gap-2 py-2 px-4 w-full">
+        <span className="h-px flex-1 bg-muted-foreground/15" />
+        <p className="text-[10px] text-muted-foreground/60 text-center leading-tight max-w-[80%] whitespace-normal">
+          {message.content}
+        </p>
+        <span className="h-px flex-1 bg-muted-foreground/15" />
+      </div>
+    );
+  }
+
   const isOut = message.direction === 'OUT';
   const isTemp = message.id.startsWith('temp-');
   const isWeb = message.channel === 'WEB';

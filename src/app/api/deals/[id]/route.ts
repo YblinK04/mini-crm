@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isPrismaNotFound } from "@/lib/errors";
+import { logDealActivity } from '@/services/activity.service';
 
 interface RouteContext {
   params: Promise<{
@@ -19,7 +20,7 @@ const patchDealSchema = z.object({
   budget: z.number().min(0).optional(),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional(),
   customFields: z.record(z.string(), z.string()).optional(),
-
+  channel: z.enum(['TELEGRAM', 'WHATSAPP', 'PHONE', 'MEETING', 'CRM_CHAT']).optional().nullable(),
   contactIds: z.array(z.string().cuid()).optional(),
 });
 
@@ -90,7 +91,15 @@ export const PATCH = auth(async (req, ctx) => {
 
     const existingDeal = await prisma.deal.findFirst({
       where: { id: dealId, organizationId },
-      select: { id: true, stageId: true },
+      select: {
+        id: true,
+        stageId: true,
+        title: true,
+        budget: true,
+        priority: true,
+        description: true,
+        channel: true,
+      },
     });
 
     if (!existingDeal) {
@@ -112,10 +121,7 @@ export const PATCH = auth(async (req, ctx) => {
       });
 
       if (!stage) {
-        return NextResponse.json(
-          { error: "Этап не найден" },
-          { status: 400 },
-        );
+        return NextResponse.json({ error: "Этап не найден" }, { status: 400 });
       }
 
       if (stage.pipeline.organizationId !== organizationId) {
@@ -145,6 +151,8 @@ export const PATCH = auth(async (req, ctx) => {
       }
     }
 
+    const stageIsChanging = data.stageId !== undefined && data.stageId !== existingDeal.stageId;
+  
     const updateData = {
       ...(data.stageId !== undefined && { stageId: data.stageId }),
       ...(resolvedPipelineId !== undefined && { pipelineId: resolvedPipelineId }),
@@ -154,6 +162,8 @@ export const PATCH = auth(async (req, ctx) => {
       ...(data.budget !== undefined && { budget: data.budget }),
       ...(data.priority !== undefined && { priority: data.priority }),
       ...(data.customFields !== undefined && { customFields: data.customFields }),
+      ...(data.channel !== undefined && { channel: data.channel }),
+      ...(stageIsChanging && { stageEnteredAt: new Date() }), 
     };
 
     if (Object.keys(updateData).length === 0 && data.contactIds === undefined) {
@@ -180,8 +190,54 @@ export const PATCH = auth(async (req, ctx) => {
       },
     });
 
-    const stageChanged =
-      data.stageId !== undefined && data.stageId !== existingDeal.stageId;
+    
+    const logs: Promise<void>[] = [];
+
+    if (data.title !== undefined && data.title !== existingDeal.title) {
+      logs.push(logDealActivity({
+        dealId, userId, type: 'TITLE_CHANGED',
+        content: `Название: «${existingDeal.title}» → «${data.title}»`,
+        metadata: { field: 'title', from: existingDeal.title, to: data.title },
+      }));
+    }
+
+    if (data.budget !== undefined && data.budget !== existingDeal.budget) {
+      logs.push(logDealActivity({
+        dealId, userId, type: 'BUDGET_CHANGED',
+        content: `Бюджет: ${(existingDeal.budget / 100).toLocaleString('ru-RU')} ₽ → ${(data.budget / 100).toLocaleString('ru-RU')} ₽`,
+        metadata: { field: 'budget', from: existingDeal.budget, to: data.budget },
+      }));
+    }
+
+    if (data.priority !== undefined && data.priority !== existingDeal.priority) {
+      logs.push(logDealActivity({
+        dealId, userId, type: 'PRIORITY_CHANGED',
+        content: `Приоритет: ${existingDeal.priority} → ${data.priority}`,
+        metadata: { field: 'priority', from: existingDeal.priority, to: data.priority },
+      }));
+    }
+
+    if (data.description !== undefined && data.description !== existingDeal.description) {
+      logs.push(logDealActivity({
+        dealId, userId, type: 'DESCRIPTION_CHANGED',
+        content: existingDeal.description ? 'Описание сделки обновлено' : 'Добавлено описание сделки',
+        metadata: { field: 'description' },
+      }));
+    }
+
+    if (data.channel !== undefined && data.channel !== existingDeal.channel) {
+      logs.push(logDealActivity({
+        dealId, userId, type: 'CHANNEL_CHANGED',
+        content: `Канал: ${existingDeal.channel ?? 'не указан'} → ${data.channel ?? 'не указан'}`,
+        metadata: { field: 'channel', from: existingDeal.channel, to: data.channel },
+      }));
+    }
+
+    if (logs.length > 0) {
+      await Promise.all(logs);
+    }
+
+    const stageChanged = data.stageId !== undefined && data.stageId !== existingDeal.stageId;
 
     if (stageChanged) {
       try {
@@ -198,15 +254,14 @@ export const PATCH = auth(async (req, ctx) => {
           organizationId,
           userId,
         });
-        console.log(
-          `📢 [EVENT] deal.stageChanged: ${existingDeal.stageId} → ${data.stageId}`,
-        );
+        console.log(`📢 [EVENT] deal.stageChanged: ${existingDeal.stageId} → ${data.stageId}`);
       } catch (emitError) {
         console.error('[EVENT_EMIT_ERROR]', emitError);
       }
     }
 
     return NextResponse.json({ success: true, data: updatedDeal });
+
   } catch (error: unknown) {
     console.error(`[CRM_API_DEAL_PATCH_FAILED]`, error);
 

@@ -1,138 +1,131 @@
 'use client';
 
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'; 
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { toast } from 'sonner';
-import { ClockIcon, ArrowRightLeftIcon, DollarSignIcon, MessageSquareIcon } from 'lucide-react';
-import { formatRelativeTime } from '@/lib/utils'; 
+import { useQuery } from '@tanstack/react-query';
+import {
+  Loader2, MessageSquare, PlusCircle, Pencil, Wallet, Flag, FileText,
+  ArrowRightLeft, MessagesSquare, ListTodo, CheckCircle2, Trash2, Archive,
+} from 'lucide-react';
+import { format } from 'date-fns';
+import { ru } from 'date-fns/locale';
+import { cn } from '@/lib/utils';
 
-interface ExpandedActivityLog {
+interface Activity {
   id: string;
+  type: string;
   content: string;
-  type: 'NOTE' | 'SYSTEM_STAGE' | 'SYSTEM_BUDGET' | 'SYSTEM_TASK';
-  dealId: string;
-  userId: string;
+  metadata: any;
   createdAt: string;
-  user: {
-    name: string | null;
-    image: string | null;
-  } | null;
+  user: { id: string; name: string | null; email: string | null; role: 'OWNER' | 'ADMIN' | 'MANAGER' } | null; // <-- user может быть null
 }
 
-interface DealActivityLogProps {
-  dealId: string;
-  pipelineId: string;
+const TYPE_ICON: Record<string, typeof MessageSquare> = {
+  NOTE: MessageSquare,
+  DEAL_CREATED: PlusCircle,
+  TITLE_CHANGED: Pencil,
+  BUDGET_CHANGED: Wallet,
+  PRIORITY_CHANGED: Flag,
+  DESCRIPTION_CHANGED: FileText,
+  STAGE_CHANGED: ArrowRightLeft,
+  CHANNEL_CHANGED: MessagesSquare,
+  TASK_CREATED: ListTodo,
+  TASK_COMPLETED: CheckCircle2,
+  TASK_DELETED: Trash2,
+  DEAL_ARCHIVED: Archive,
+};
+
+const TYPE_COLOR: Record<string, string> = {
+  NOTE: 'bg-primary/10 text-primary',
+  DEAL_CREATED: 'bg-emerald-500/10 text-emerald-600',
+  STAGE_CHANGED: 'bg-blue-500/10 text-blue-600',
+  BUDGET_CHANGED: 'bg-amber-500/10 text-amber-600',
+  PRIORITY_CHANGED: 'bg-orange-500/10 text-orange-600',
+  TASK_CREATED: 'bg-blue-500/10 text-blue-600',
+  TASK_COMPLETED: 'bg-emerald-500/10 text-emerald-600',
+  TASK_DELETED: 'bg-red-500/10 text-red-600',
+  DEAL_ARCHIVED: 'bg-red-500/10 text-red-600',
+};
+
+function roleLabel(role: string | null | undefined): string {
+  if (role === 'OWNER') return 'Владелец';
+  if (role === 'ADMIN') return 'Админ';
+  return 'Менеджер';
 }
 
-export function DealActivityLog({ dealId, pipelineId }: DealActivityLogProps) {
-  const queryClient = useQueryClient();
-  const [noteContent, setNoteContent] = useState('');
-
-  const { data: activities = [], isLoading } = useQuery<ExpandedActivityLog[]>({
-    queryKey: ['deal-activities', dealId],
+export function DealActivityLog({ dealId }: { dealId: string }) {
+  const { data, isLoading, error } = useQuery<{ activities: Activity[] }>({
+    queryKey: ['deal-activity', dealId],
     queryFn: async () => {
-      const response = await fetch(`/api/tasks/${dealId}`);
-      if (!response.ok) throw new Error('Не удалось загрузить историю сделки');
-      const dealData = await response.json();
-      return dealData.activities || []; 
+      const res = await fetch(`/api/deals/${dealId}/comments`); // Убедись, что путь совпадает с твоим API роутом
+      if (!res.ok) throw new Error('Не удалось загрузить историю');
+      return res.json();
     },
   });
 
-  const createNoteMutation = useMutation({
-    mutationFn: async (content: string) => {
-      const response = await fetch(`/api/tasks/${dealId}/comments`, { 
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content, dealId }),
-      });
-      if (!response.ok) throw new Error('Ошибка при сохранении заметки');
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['deal-activities', dealId] });
-      setNoteContent('');
-      toast.success('Заметка добавлена в ленту');
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  if (isLoading) {
+    return (
+      <div className="flex justify-center py-8">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
-  const onSubmit = () => {
-    if (!noteContent.trim()) return;
-    createNoteMutation.mutate(noteContent);
-  };
+  if (error) {
+    return (
+      <div className="text-center py-8 text-xs text-destructive">
+        Не удалось загрузить историю изменений. Попробуйте обновить страницу.
+      </div>
+    );
+  }
 
-  const getActivityIcon = (type: string) => {
-    switch (type) {
-      case 'SYSTEM_STAGE':
-        return <ArrowRightLeftIcon className="w-3.5 h-3.5 text-blue-500" />;
-      case 'SYSTEM_BUDGET':
-        return <DollarSignIcon className="w-3.5 h-3.5 text-emerald-500" />;
-      default:
-        return <MessageSquareIcon className="w-3.5 h-3.5 text-muted-foreground" />;
-    }
-  };
+  const activities = data?.activities ?? [];
+
+  if (activities.length === 0) {
+    return (
+      <div className="text-center py-8 text-xs text-muted-foreground">
+        Пока нет изменений
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-4 h-[450px]">
-      <h3 className="font-semibold text-sm tracking-tight border-b pb-2">История сделки и заметки</h3>
+    <div className="space-y-3">
+      {activities.map((a) => {
+        const Icon = TYPE_ICON[a.type] ?? MessageSquare;
+        const iconColor = TYPE_COLOR[a.type] ?? 'bg-muted text-muted-foreground';
+        
+        const userName = a.user?.name || a.user?.email || 'Система';
+        const initial = userName.charAt(0).toUpperCase();
 
-      <ScrollArea className="flex-1 pr-2">
-        {isLoading ? (
-          <div className="text-center text-xs text-muted-foreground pt-4">Загрузка истории...</div>
-        ) : activities.length === 0 ? (
-          <div className="text-center text-xs text-muted-foreground pt-4">История пуста. Здесь будут отображаться шаги по сделке.</div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {activities.map((log: ExpandedActivityLog) => (
-              <div key={log.id} className="flex gap-3 text-xs">
-                <Avatar className="w-6 h-6 shrink-0 mt-0.5">
-                  <AvatarImage src={log.user?.image || ''} />
-                  <AvatarFallback>{log.user?.name?.slice(0, 2).toUpperCase() || 'МН'}</AvatarFallback>
-                </Avatar>
-
-                <div className="flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-foreground">{log.user?.name || 'Система'}</span>
-                    <span className="text-[10px] text-muted-foreground flex items-center gap-1 tabular-nums">
-                      <ClockIcon className="w-3 h-3" />
-                      {formatRelativeTime(log.createdAt)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-start gap-2 bg-muted/40 rounded-lg p-2 border border-muted">
-                    <div className="mt-0.5 shrink-0">{getActivityIcon(log.type)}</div>
-                    <p className="text-muted-foreground leading-relaxed whitespace-pre-wrap">{log.content}</p>
-                  </div>
-                </div>
+        return (
+          <div key={a.id} className="flex gap-3">
+            <div className="shrink-0 relative">
+              <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center text-xs font-semibold">
+                {initial}
               </div>
-            ))}
-          </div>
-        )}
-      </ScrollArea>
+              <div className={cn('absolute -bottom-1 -right-1 h-4 w-4 rounded-full flex items-center justify-center ring-2 ring-background', iconColor)}>
+                <Icon className="h-2.5 w-2.5" aria-hidden="true" />
+              </div>
+            </div>
 
-      <div className="pt-2 border-t">
-        <div className="flex gap-2 items-end">
-          <Textarea
-            placeholder="Добавить заметку по итогам разговора с клиентом..."
-            value={noteContent}
-            onChange={(e) => setNoteContent(e.target.value)}
-            className="min-h-[60px] text-xs resize-none flex-1"
-          />
-          <Button 
-            type="button" 
-            size="sm" 
-            className="text-xs h-9"
-            onClick={onSubmit}
-            disabled={createNoteMutation.isPending || !noteContent.trim()}
-          >
-            {createNoteMutation.isPending ? '...' : 'Сохранить'}
-          </Button>
-        </div>
-      </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-semibold truncate">{userName}</span>
+                {a.user && (
+                  <span className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground/60 bg-muted/50 px-1.5 py-0.5 rounded">
+                    {roleLabel(a.user.role)}
+                  </span>
+                )}
+                <span className="text-[10px] text-muted-foreground/60 ml-auto tabular-nums">
+                  {format(new Date(a.createdAt), 'd MMM, HH:mm', { locale: ru })}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1 break-words whitespace-pre-wrap">
+                {a.content}
+              </p>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

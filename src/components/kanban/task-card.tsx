@@ -6,8 +6,9 @@ import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
 import { type Deal } from '@/store/forms/useEditDealForm';
 import { EditDealDialog } from './edit-deal-dialog';
+import { DealActivityDialog } from './DealActivityDialog'; 
 import { useDealStore } from '@/store/useDealStore';
-import { Wallet, Building2, ExternalLink, ArrowRightLeft } from 'lucide-react';
+import { Wallet, Building2, ExternalLink, ArrowRightLeft, Clock, History } from 'lucide-react'; 
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,6 +24,7 @@ type DealWithRelations = Deal & { company?: { name: string } | null };
 interface TaskCardProps {
   deal: DealWithRelations;
   index: number;
+  isStuck?: boolean;
 }
 
 export const CRM_PRIORITY_CONFIG: Record<string, { border: string; dot: string; text: string; label: string }> = {
@@ -32,8 +34,9 @@ export const CRM_PRIORITY_CONFIG: Record<string, { border: string; dot: string; 
   LOW: { border: 'border-l-[4px] border-l-emerald-500 dark:border-l-emerald-600', dot: 'bg-emerald-500 dark:bg-emerald-600 shadow-sm shadow-emerald-500/20', text: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10', label: 'Низкий' },
 };
 
-export function TaskCard({ deal, index }: TaskCardProps) {
+export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false); // <-- 2. ДОБАВЛЕНО СОСТОЯНИЕ
   const stages = useDealStore((state) => state.stages);
   const moveDealOptimistic = useDealStore((state) => state.moveDealOptimistic);
   const rollbackOptimisticAction = useDealStore((state) => state.rollbackOptimisticAction);
@@ -109,13 +112,25 @@ export function TaskCard({ deal, index }: TaskCardProps) {
         {...listeners}
         onClick={handleCardClick}
         className={cn(
-          'group flex flex-col p-4 bg-background border border-muted-foreground/15 rounded-xl shadow-sm hover:shadow-md transition-all duration-200 cursor-grab active:cursor-grabbing relative select-none',
+          'group relative flex flex-col p-4 bg-background border border-muted-foreground/15 rounded-xl shadow-sm hover:shadow-md transition-all duration-200 cursor-grab active:cursor-grabbing select-none', // <-- 3. ДОБАВЛЕНЫ 'group' и 'relative'
           currentPriority.border,
           isDragging && 'opacity-30 border-dashed border-primary/50 shadow-none scale-95',
+          !isDragging && isStuck && 'border-destructive/60 ring-1 ring-destructive/30 shadow-sm shadow-destructive/10',
         )}
       >
-        <div className="absolute top-3 right-3 flex items-center gap-1 z-10">
-          {availableStages.length > 0 && (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setHistoryOpen(true); }}
+          onPointerDown={(e) => e.stopPropagation()} // Предотвращает начало перетаскивания при клике
+          className="absolute top-3 right-10 z-10 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+          aria-label="История сделки"
+          title="История изменений"
+        >
+          <History className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+
+        {availableStages.length > 0 && (
+          <div className="absolute top-3 right-3 z-10">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -149,12 +164,8 @@ export function TaskCard({ deal, index }: TaskCardProps) {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          )}
-          <div className="hidden sm:flex opacity-0 group-hover:opacity-100 transition-opacity duration-200 items-center gap-1 bg-muted/80 backdrop-blur-sm text-muted-foreground px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider border border-muted-foreground/10">
-            <span>Открыть</span>
-            <ExternalLink className="w-2.5 h-2.5" />
           </div>
-        </div>
+        )}
 
         <div className="flex items-start justify-between gap-2 mb-1 pr-14">
           <h4 className="text-xs font-bold text-foreground leading-snug tracking-tight group-hover:text-primary transition-colors truncate max-w-[180px]">
@@ -181,9 +192,23 @@ export function TaskCard({ deal, index }: TaskCardProps) {
             <span>{currentPriority.label}</span>
           </div>
         </div>
+
+        {isStuck && !isDragging && (
+          <div className="absolute top-3 left-3 flex items-center gap-1 bg-destructive/10 text-destructive px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider border border-destructive/20">
+            <Clock className="w-2.5 h-2.5" />
+            <span>Зависла</span>
+          </div>
+        )}
       </div>
 
       <EditDealDialog deal={deal} open={isEditOpen} onOpenChange={setIsEditOpen} />
+
+      <DealActivityDialog
+        dealId={deal.id}
+        dealTitle={deal.title}
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+      />
     </>
   );
 }

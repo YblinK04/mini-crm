@@ -22,6 +22,8 @@ model Organization {
   companies Company[]
   settings Settings? 
    messages Message[]
+   quickReplies   QuickReply[]
+
   contacts  Contact[]
   auditLogs AuditLog[]
   trainingExamples TrainingExample[]
@@ -92,6 +94,7 @@ model Stage {
   pipelineId     String   @map("pipeline_id")
   pipeline       Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
   deals          Deal[]
+  isFinal        Boolean      @default(false) @map("is_final") 
 
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
@@ -215,10 +218,16 @@ model Deal {
   company        Company?      @relation(fields: [companyId], references: [id], onDelete: SetNull)
   contacts       Contact[]     @relation("DealContacts")
    messages      Message[]
+   
+  channel        String?      // 'TELEGRAM' | 'WHATSAPP' | 'PHONE' | 'MEETING' | 'CRM_CHAT'
+  transferredAt  DateTime?    @map("transferred_at")
+
+  source         String?
 
   documents      Document[]    // Локальные файлы договоров на диске сервера
   activities     ActivityLog[] // Лента активности внутри карточки
 
+  stageEnteredAt DateTime @default(now()) @map("stage_entered_at") 
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
   publicToken    String?       @unique @map("public_token")
@@ -266,9 +275,12 @@ model ActivityLog {
   
   content   String   @db.Text // Текст заметки менеджера
   createdAt DateTime @default(now()) @map("created_at")
-  
+   metadata  Json?
+  type      String   @default("NOTE")
+
   @@map("activity_logs")
   @@index([dealId, createdAt]) // Индекс для быстрого вывода и сортировки таймлайна в карточке
+  @@index([dealId, type])  
 }
 
 model Settings {
@@ -316,7 +328,8 @@ model AuditLog {
   
   userId         String?      @map("user_id")
   user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
-  
+  pipelineId     String?  @map("pipeline_id")
+
   action         String       // Например: "EXPORT_DATABASE_SUCCESS", "UNAUTHORIZED_ATTEMPT_EXPORT"
   ipAddress      String?      @map("ip_address")
   userAgent      String?      @map("user_agent")
@@ -325,7 +338,8 @@ model AuditLog {
   createdAt      DateTime     @default(now()) @map("created_at")
   
   @@map("audit_logs")
-  @@index([organizationId, createdAt]) // Оптимизация для вывода панели безопасности администратора
+  @@index([organizationId, createdAt])
+   @@index([pipelineId, createdAt]) 
 }
 
 model Notification {
@@ -341,6 +355,7 @@ model Notification {
   @@map("notifications")
   @@index([userId, read]) // Индекс для моментального получения счетчика непрочитанных уведомлений
 }
+
 
 model Task {
   id             String   @id @default(cuid())
@@ -409,3 +424,15 @@ model TrainingExample {
   @@map("training_examples")
 }
 
+model QuickReply {
+  id             String       @id @default(cuid())
+  organizationId String       @map("organization_id")
+  title          String       
+  text           String       @db.Text 
+  isSystem       Boolean      @default(false) @map("is_system") 
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@map("quick_replies")
+}
