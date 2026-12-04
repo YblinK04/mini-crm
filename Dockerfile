@@ -67,8 +67,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/tsconfig.json ./tsconfig.json
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 
 # Prisma CLI устанавливаем глобально, чтобы избежать конфликтов npm после prune
-RUN npm install -g prisma && npm cache clean --force
-
+RUN npm install -g npm@latest
+RUN npm install -g prisma
+RUN npm cache clean --force
 # Entrypoint
 # Entrypoint
 COPY --chown=nextjs:nodejs docker/entrypoint.sh /entrypoint.sh
