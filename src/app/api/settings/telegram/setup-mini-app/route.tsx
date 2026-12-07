@@ -15,13 +15,15 @@ export async function POST(request: Request): Promise<Response> {
   const denied = requireOwnerOrAdmin(session);
   if (denied) return denied;
 
+  const organizationId = session!.user.organizationId;
+
   const body = await request.json().catch(() => null);
   const parsed = SetupSchema.safeParse(body);
 
   if (!parsed.success) {
     return NextResponse.json(
-      { error: 'Некорректный токен', details: parsed.error.flatten() }, 
-      { status: 400 }
+      { error: 'Некорректный токен', details: parsed.error.flatten() },
+      { status: 400 },
     );
   }
 
@@ -38,8 +40,11 @@ export async function POST(request: Request): Promise<Response> {
   const miniAppUrl = `${publicUrl.replace(/\/+$/, '')}/mini-app`;
 
   try {
+    console.log('[SETUP_MINI_APP] Шаг 1: Проверка токена через getMe...');
     const me = await tg.getMe(token);
+    console.log('[SETUP_MINI_APP] Бот найден:', me.username);
 
+    console.log('[SETUP_MINI_APP] Шаг 2: Настройка бота (меню, команды, описание)...');
     await Promise.all([
       tg.setChatMenuButton(token, {
         type: 'web_app',
@@ -53,38 +58,82 @@ export async function POST(request: Request): Promise<Response> {
       tg.setMyDescription(token, 'Официальный чат поддержки. Нажмите кнопку ниже, чтобы написать нам.'),
       tg.deleteWebhook(token, { drop_pending_updates: true }),
     ]);
+    console.log('[SETUP_MINI_APP] Бот успешно настроен в Telegram');
 
-    const settings = await getSettings();
-    if (!settings) throw new Error('Настройки организации не найдены');
+    let settings = await getSettings();
+    
+    if (!settings) {
+      console.warn('[SETUP_MINI_APP] Запись в settings не найдена. Создаём автоматически...');
+      
+      if (!organizationId) {
+        return NextResponse.json(
+          { error: 'Не удалось определить организацию пользователя' },
+          { status: 400 },
+        );
+      }
 
-    await prisma.settings.update({
-      where: { organizationId: settings.organizationId },
-      data: {
-        telegramBotToken: token,
-        telegramBotUsername: me.username || null,
-        telegramWebhookSecret: null, 
-      },
-    });
+      settings = await prisma.settings.create({
+        data: {
+          organizationId,
+          telegramBotToken: token,
+          telegramBotUsername: me.username || null,
+          telegramWebhookSecret: null,
+        },
+      });
+      console.log('[SETUP_MINI_APP] Запись в settings создана для организации:', organizationId);
+    } else {
+      console.log('[SETUP_MINI_APP] Шаг 3: Обновление существующих настроек...');
+      await prisma.settings.update({
+        where: { organizationId: settings.organizationId },
+        data: {
+          telegramBotToken: token,
+          telegramBotUsername: me.username || null,
+          telegramWebhookSecret: null,
+        },
+      });
+    }
 
     return NextResponse.json({
       success: true,
-      bot: { 
-        username: me.username, 
+      bot: {
+        username: me.username,
         name: me.first_name,
-        miniAppUrl 
+        miniAppUrl,
       },
     });
-  } catch (error: any) {
-    console.error('[SETUP_MINI_APP_ERROR]', error);
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorStack = error instanceof Error ? error.stack : undefined;
     
-    const isInvalidToken = error?.description?.includes('Unauthorized') || error?.message?.includes('401');
-    
+    console.error('[SETUP_MINI_APP_ERROR]', {
+      message: errorMessage,
+      stack: errorStack,
+      error,
+    });
+
+    const isInvalidToken =
+      errorMessage.includes('Unauthorized') ||
+      errorMessage.includes('401') ||
+      errorMessage.toLowerCase().includes('not found');
+
+    const isNetworkError =
+      errorMessage.includes('ECONNREFUSED') ||
+      errorMessage.includes('ENOTFOUND') ||
+      errorMessage.includes('timeout');
+
+    let userMessage = 'Не удалось настроить бота.';
+    if (isInvalidToken) {
+      userMessage = 'Неверный токен бота. Проверьте его в @BotFather.';
+    } else if (isNetworkError) {
+      userMessage = 'Не удалось связаться с Telegram API. Проверьте прокси-сервер.';
+    } else if (errorMessage.includes('PUBLIC_URL')) {
+      userMessage = 'Переменная PUBLIC_URL не настроена на сервере.';
+    } else if (errorMessage.includes('Настройки')) {
+      userMessage = 'Ошибка работы с настройками организации. Обратитесь к администратору.';
+    }
+
     return NextResponse.json(
-      { 
-        error: isInvalidToken 
-          ? 'Неверный токен бота. Проверьте его в @BotFather.' 
-          : 'Не удалось настроить бота. Проверьте консоль сервера для деталей.' 
-      },
+      { error: userMessage, details: errorMessage },
       { status: 400 },
     );
   }
