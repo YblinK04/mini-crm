@@ -15,9 +15,11 @@ interface PipelineAnalyticsProps {
 const CHANNEL_LABELS: Record<string, string> = {
   TELEGRAM: 'Telegram',
   WHATSAPP: 'WhatsApp',
+  EMAIL: 'Email',
   PHONE: 'Телефон',
   MEETING: 'Встреча',
   CRM_CHAT: 'Чат CRM',
+  WEB: 'Mini App / Веб-чат',  
   NOT_SPECIFIED: 'Не указан',
 };
 
