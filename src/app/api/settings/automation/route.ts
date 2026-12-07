@@ -60,16 +60,11 @@ export async function PATCH(request: Request): Promise<Response> {
   }
 
   try {
-    const existing = await prisma.settings.findUnique({
-      where: { organizationId },
-    });
-
-    if (!existing) {
-      return NextResponse.json(
-        { error: 'Settings not found' },
-        { status: 404 },
-      );
-    }
+    const existing = await prisma.settings.upsert({
+       where: { organizationId },
+       update: {},
+       create: { organizationId },
+     });
 
     const updated = await prisma.settings.update({
       where: { id: existing.id, organizationId },

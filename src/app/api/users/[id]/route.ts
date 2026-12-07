@@ -89,3 +89,35 @@ export async function PATCH(
 
   return NextResponse.json(updated);
 }
+
+export async function DELETE(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await auth();
+  const denied = requireOwner(session); 
+  if (denied) return denied;
+
+  const { id } = await params;
+  const organizationId = session!.user.organizationId;
+
+  if (id === session!.user.id) {
+    return NextResponse.json({ error: 'Нельзя удалить свой аккаунт' }, { status: 400 });
+  }
+
+  try {
+    const userToDelete = await prisma.user.findFirst({
+      where: { id, organizationId },
+      select: { role: true },
+    });
+
+    if (!userToDelete) return NextResponse.json({ error: 'Пользователь не найден' }, { status: 404 });
+    if (userToDelete.role === 'OWNER') return NextResponse.json({ error: 'Нельзя удалить владельца' }, { status: 403 });
+
+    await prisma.user.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('[USER_DELETE_ERROR]', error);
+    return NextResponse.json({ error: 'Ошибка удаления' }, { status: 500 });
+  }
+}

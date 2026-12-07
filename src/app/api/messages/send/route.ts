@@ -7,6 +7,8 @@ import { getAdapter } from '@/lib/channels/registry';
 import { messageService } from '@/services/message.service';
 import { TelegramApiError } from '@/lib/channels/telegram/client';
 import { NotFoundError } from '@/lib/errors';
+import { getSettings } from '@/lib/settings';
+import * as tg from '@/lib/channels/telegram/client';
 
 const SendSchema = z.object({
   dealId: z.string().cuid(),
@@ -121,8 +123,10 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     if (targetChannel === 'TELEGRAM' && contact.telegramChatId) {
+      const chatId = contact.telegramChatId;
+
       const adapter = getAdapter('TELEGRAM');
-      const result = await adapter.sendMessage(contact.telegramChatId, text);
+      const result = await adapter.sendMessage(chatId, text);
 
       const { message } = await messageService.save({
         organizationId,
@@ -130,10 +134,43 @@ export async function POST(request: Request): Promise<Response> {
         dealId: deal.id,
         channel: 'TELEGRAM',
         direction: 'OUT',
-        externalChatId: contact.telegramChatId,
+        externalChatId: chatId,
         externalMessageId: result.externalId,
         content: text,
       });
+
+      void (async () => {
+        try {
+          const settings = await getSettings();
+          if (!settings?.telegramBotToken) return;
+
+          const publicUrl = process.env.PUBLIC_URL;
+          if (!publicUrl) {
+            console.warn('[TG_PUSH] PUBLIC_URL is not defined');
+            return;
+          }
+
+          const miniAppUrl = `${publicUrl.replace(/\/+$/, '')}/mini-app`;
+
+          await tg.sendMessage(
+            settings.telegramBotToken,
+            chatId, 
+            '💬 Новое сообщение от менеджера',
+            {
+              inline_keyboard: [
+                [
+                  {
+                    text: 'Открыть чат',
+                    web_app: { url: miniAppUrl },
+                  },
+                ],
+              ],
+            }
+          );
+        } catch (e) {
+          console.error('[TG_PUSH_ERROR]', e);
+        }
+      })();
 
       return NextResponse.json(message, { status: 201 });
     }

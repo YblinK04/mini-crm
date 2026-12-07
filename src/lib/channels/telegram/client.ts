@@ -126,17 +126,42 @@ export async function setWebhook(
   });
 }
 
-export async function deleteWebhook(botToken: string): Promise<boolean> {
-  return callTelegram<boolean>(botToken, 'deleteWebhook');
+export async function deleteWebhook(
+  botToken: string,
+  options?: { drop_pending_updates?: boolean }
+): Promise<boolean> {
+  return callTelegram<boolean>(botToken, 'deleteWebhook', options);
 }
 
-export async function answerCallbackQuery(
+export async function setChatMenuButton(
   botToken: string,
-  callbackQueryId: string,
-  text?: string,
+  menuButton: 
+    | { type: 'web_app'; text: string; web_app: { url: string } }
+    | { type: 'default' }
+    | { type: 'commands' }
 ): Promise<boolean> {
-  return callTelegram<boolean>(botToken, 'answerCallbackQuery', {
-    callback_query_id: callbackQueryId,
-    ...(text ? { text } : {}),
+  return callTelegram<boolean>(botToken, 'setChatMenuButton', {
+    menu_button: menuButton,
   });
+}
+
+
+
+
+export async function setMyCommands(
+  botToken: string,
+  commands: { command: string; description: string }[],
+): Promise<boolean> {
+  return callTelegram<boolean>(botToken, 'setMyCommands', { commands });
+}
+
+export async function setMyDescription(
+  botToken: string,
+  description: string,
+): Promise<boolean> {
+  return callTelegram<boolean>(botToken, 'setMyDescription', { description });
+}
+
+export async function deleteMyCommands(botToken: string): Promise<boolean> {
+  return callTelegram<boolean>(botToken, 'deleteMyCommands');
 }

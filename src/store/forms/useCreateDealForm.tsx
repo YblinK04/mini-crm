@@ -40,13 +40,19 @@ const form = useForm<FormInput, any, FormOutput>({
     customFields: [],      
   },
 });
+
   const { fields, append, remove } = useFieldArray({
     control: form.control,
     name: 'customFields', 
   });
 
   const submitForm = form.handleSubmit((values) => {
-    onCreateDeal(values as unknown as CreateDealOutput, {
+    const payload = {
+      ...values,
+      budget: Math.round(Number(values.budget) * 100),
+    };
+    
+    onCreateDeal(payload as unknown as CreateDealOutput, {
       onSuccess: () => {
         form.reset();
         onOpenChange(false);

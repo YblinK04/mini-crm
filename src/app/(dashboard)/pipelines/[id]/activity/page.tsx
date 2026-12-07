@@ -4,7 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { Button } from '@/components/ui/button';
-import { PipelineActivityView } from '@/components/kanban/PipelineActivityView';
+import { PipelineActivityView } from '@/components/kanban/activity/PipelineActivityView';
 import type { Metadata } from 'next';
 
 export async function generateMetadata({

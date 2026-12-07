@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
+import { requireOwnerOrAdmin } from '@/lib/auth-helpers'
 import { prisma } from '@/lib/prisma';
+import { logPipelineAudit } from '@/services/pipeline-audit.service';
+
 
 export async function GET(
   _req: Request,
@@ -25,7 +28,7 @@ export async function GET(
 
     const [pipelineEvents, managerNotes] = await Promise.all([
       prisma.auditLog.findMany({
-        where: { pipelineId, organizationId },
+        where: { pipelineId, organizationId, archivedAt: null },
         orderBy: { createdAt: 'desc' },
         take: 150,
         select: {
@@ -38,7 +41,7 @@ export async function GET(
       }),
 
       prisma.activityLog.findMany({
-        where: { deal: { pipelineId, organizationId } },
+        where: { deal: { pipelineId, organizationId, archivedAt: null } },
         orderBy: { createdAt: 'desc' },
         take: 150,
         select: {
@@ -83,5 +86,81 @@ export async function GET(
   } catch (error) {
     console.error('[PIPELINE_ACTIVITY_GET_ERROR]', error);
     return NextResponse.json({ error: 'Failed' }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const session = await auth();
+  
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const denied = requireOwnerOrAdmin(session);
+  if (denied) return denied;
+
+  const { id: pipelineId } = await params;
+  const { searchParams } = new URL(req.url);
+  const mode = searchParams.get('mode');
+
+  if (mode !== 'archive' && mode !== 'delete') {
+    return NextResponse.json({ error: 'Укажите mode=archive или mode=delete' }, { status: 400 });
+  }
+
+  try {
+    const pipeline = await prisma.pipeline.findFirst({
+      where: { id: pipelineId, organizationId: session.user.organizationId },
+      select: { id: true, name: true },
+    });
+
+    if (!pipeline) {
+      return NextResponse.json({ error: 'Воронка не найдена' }, { status: 404 });
+    }
+
+    if (mode === 'delete') {
+      await prisma.$transaction([
+        prisma.auditLog.deleteMany({
+          where: { pipelineId, organizationId: session.user.organizationId },
+        }),
+        prisma.activityLog.deleteMany({
+          where: {
+            deal: { pipelineId, organizationId: session.user.organizationId },
+          },
+        }),
+      ]);
+    } else {
+      await prisma.$transaction([
+        prisma.auditLog.updateMany({
+          where: { pipelineId, organizationId: session.user.organizationId, archivedAt: null },
+          data: { archivedAt: new Date() },
+        }),
+        prisma.activityLog.updateMany({
+          where: {
+            deal: { pipelineId, organizationId: session.user.organizationId },
+            archivedAt: null,
+          },
+          data: { archivedAt: new Date() },
+        }),
+      ]);
+    }
+
+    const auditAction = mode === 'delete' ? 'DEAL_HISTORY_DELETED' : 'DEAL_HISTORY_ARCHIVED';
+    
+    await logPipelineAudit({
+      organizationId: session.user.organizationId,
+      userId: session.user.id,
+      pipelineId,
+      action: auditAction,
+      metadata: {
+        pipelineName: pipeline.name,
+        mode,
+        note: mode === 'delete' ? 'История воронки полностью удалена' : 'История воронки архивирована',
+      },
+    }).catch((err) => console.error('[AUDIT_LOG_CLEAR_PIPELINE_HISTORY_FAILED]', err));
+
+    return NextResponse.json({ success: true, mode });
+  } catch (error) {
+    console.error('[CLEAR_PIPELINE_ACTIVITY_ERROR]', error);
+    return NextResponse.json({ error: 'Ошибка очистки истории' }, { status: 500 });
   }
 }

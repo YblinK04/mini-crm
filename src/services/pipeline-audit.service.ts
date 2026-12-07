@@ -6,7 +6,9 @@ export type PipelineAuditAction =
   | 'PIPELINE_DELETED'
   | 'STAGE_CREATED'
   | 'STAGE_UPDATED'
-  | 'STAGE_DELETED';
+  | 'STAGE_DELETED'
+  | 'DEAL_HISTORY_DELETED'   
+  | 'DEAL_HISTORY_ARCHIVED'
 
 interface LogParams {
   organizationId: string;

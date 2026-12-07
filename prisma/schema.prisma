@@ -277,6 +277,7 @@ model ActivityLog {
   createdAt DateTime @default(now()) @map("created_at")
    metadata  Json?
   type      String   @default("NOTE")
+  archivedAt DateTime? @map("archived_at")
 
   @@map("activity_logs")
   @@index([dealId, createdAt]) // Индекс для быстрого вывода и сортировки таймлайна в карточке
@@ -336,7 +337,8 @@ model AuditLog {
   metadata       Json?        // Детали лога безопасности (IP, устройство и т.д.)
   
   createdAt      DateTime     @default(now()) @map("created_at")
-  
+  archivedAt DateTime? @map("archived_at")
+
   @@map("audit_logs")
   @@index([organizationId, createdAt])
    @@index([pipelineId, createdAt]) 
@@ -366,7 +368,7 @@ model Task {
   dueAt          DateTime @map("due_at")
   completedAt    DateTime? @map("completed_at")
 
-  createdById    String   @map("created_by_id")
+  createdById    String?  @map("created_by_id")
   assignedToId   String?  @map("assigned_to_id")
 
   dealId         String?  @map("deal_id")
@@ -376,7 +378,7 @@ model Task {
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdBy    User         @relation("TaskCreatedBy", fields: [createdById], references: [id])
+  createdBy      User?    @relation("TaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   assignedTo   User?        @relation("TaskAssignedTo", fields: [assignedToId], references: [id])
   deal         Deal?        @relation(fields: [dealId], references: [id], onDelete: SetNull)
   contact      Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)

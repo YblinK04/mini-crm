@@ -36,7 +36,7 @@ export const CRM_PRIORITY_CONFIG: Record<string, { border: string; dot: string; 
 
 export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false); // <-- 2. ДОБАВЛЕНО СОСТОЯНИЕ
+  const [historyOpen, setHistoryOpen] = useState(false);
   const stages = useDealStore((state) => state.stages);
   const moveDealOptimistic = useDealStore((state) => state.moveDealOptimistic);
   const rollbackOptimisticAction = useDealStore((state) => state.rollbackOptimisticAction);
@@ -103,6 +103,8 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
     [deal.id, stages, moveDealOptimistic, rollbackOptimisticAction],
   );
 
+  const showStuckBadge = isStuck && !isDragging;
+
   return (
     <>
       <div
@@ -112,7 +114,7 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
         {...listeners}
         onClick={handleCardClick}
         className={cn(
-          'group relative flex flex-col p-4 bg-background border border-muted-foreground/15 rounded-xl shadow-sm hover:shadow-md transition-all duration-200 cursor-grab active:cursor-grabbing select-none', // <-- 3. ДОБАВЛЕНЫ 'group' и 'relative'
+          'group relative flex flex-col p-4 bg-background border border-muted-foreground/15 rounded-xl shadow-sm hover:shadow-md transition-all duration-200 cursor-grab active:cursor-grabbing select-none',
           currentPriority.border,
           isDragging && 'opacity-30 border-dashed border-primary/50 shadow-none scale-95',
           !isDragging && isStuck && 'border-destructive/60 ring-1 ring-destructive/30 shadow-sm shadow-destructive/10',
@@ -121,7 +123,7 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); setHistoryOpen(true); }}
-          onPointerDown={(e) => e.stopPropagation()} // Предотвращает начало перетаскивания при клике
+          onPointerDown={(e) => e.stopPropagation()}
           className="absolute top-3 right-10 z-10 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
           aria-label="История сделки"
           title="История изменений"
@@ -167,20 +169,30 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
           </div>
         )}
 
-        <div className="flex items-start justify-between gap-2 mb-1 pr-14">
-          <h4 className="text-xs font-bold text-foreground leading-snug tracking-tight group-hover:text-primary transition-colors truncate max-w-[180px]">
+        <div className="pr-14">
+          
+          {showStuckBadge && (
+            <div className="inline-flex items-center gap-1 bg-destructive/10 text-destructive px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider border border-destructive/20 mb-1.5">
+              <Clock className="w-2.5 h-2.5" />
+              <span>Зависла</span>
+            </div>
+          )}
+
+          <h4 className="text-xs font-bold text-foreground leading-snug tracking-tight group-hover:text-primary transition-colors break-words line-clamp-2">
             {deal.title}
           </h4>
         </div>
 
-        {companyName ? (
-          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mb-3 truncate">
-            <Building2 className="w-3.5 h-3.5 opacity-60 shrink-0" />
-            <span className="truncate font-medium">{companyName}</span>
-          </div>
-        ) : (
-          <div className="h-4 mb-3 invisible" />
-        )}
+        <div className="mt-1">
+          {companyName ? (
+            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mb-3">
+              <Building2 className="w-3.5 h-3.5 opacity-60 shrink-0" />
+              <span className="truncate font-medium">{companyName}</span>
+            </div>
+          ) : (
+            <div className="h-4 mb-3 invisible" />
+          )}
+        </div>
 
         <div className="flex items-center justify-between mt-auto pt-2 border-t border-muted/50">
           <div className="flex items-center gap-1 text-xs font-extrabold text-foreground tracking-tight">
@@ -192,13 +204,6 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
             <span>{currentPriority.label}</span>
           </div>
         </div>
-
-        {isStuck && !isDragging && (
-          <div className="absolute top-3 left-3 flex items-center gap-1 bg-destructive/10 text-destructive px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider border border-destructive/20">
-            <Clock className="w-2.5 h-2.5" />
-            <span>Зависла</span>
-          </div>
-        )}
       </div>
 
       <EditDealDialog deal={deal} open={isEditOpen} onOpenChange={setIsEditOpen} />

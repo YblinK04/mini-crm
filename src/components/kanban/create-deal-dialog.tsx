@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { CreateDealSchema } from '@/lib/schemas';
@@ -31,7 +31,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Plus, Trash2 } from 'lucide-react';
+import { CustomFieldsSection } from '@/components/forms/custom-fields-section';
+
+
 
 type FormInput = z.input<typeof CreateDealSchema>;
 type FormOutput = z.output<typeof CreateDealSchema>;
@@ -76,13 +78,13 @@ export function CreateDealDialog({
     mode: 'onChange',
   });
 
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: 'customFields',
-  });
-
   const onSubmitHandler = form.handleSubmit((values) => {
-    createDeal.mutate(values, {
+    const payload = {
+      ...values,
+      budget: Math.round(Number(values.budget) * 100),
+    };
+
+    createDeal.mutate(payload, {
       onSuccess: () => {
         form.reset({
           title: '',
@@ -137,7 +139,7 @@ export function CreateDealDialog({
                 <FormItem>
                   <ThemeLabel text="Первоначальный бюджет (₽)" />
                   <FormControl>
-                   <Input
+                    <Input
                       type="number"
                       step="any"
                       min="0"
@@ -146,10 +148,10 @@ export function CreateDealDialog({
                       className="bg-muted/30 border-none focus-visible:ring-1 focus-visible:ring-primary rounded-xl h-10 text-sm font-semibold tracking-tight"
                       value={field.value === 0 || field.value === null ? '' : field.value}
                       onChange={(e) => {
-                      const val = e.target.value;
-                      field.onChange(val === '' ? '' : Number(val));
-                              }}
-                        />
+                        const val = e.target.value;
+                        field.onChange(val === '' ? '' : Number(val));
+                      }}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -173,37 +175,25 @@ export function CreateDealDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent className="border-none shadow-xl bg-background rounded-xl">
-                      <SelectItem
-                        value="LOW"
-                        className="cursor-pointer text-xs font-medium focus:bg-muted rounded-lg"
-                      >
+                      <SelectItem value="LOW" className="cursor-pointer text-xs font-medium focus:bg-muted rounded-lg">
                         <div className="flex items-center gap-2 py-0.5">
                           <span className="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-500 shrink-0" />
                           <span>🟢 Низкий приоритет</span>
                         </div>
                       </SelectItem>
-                      <SelectItem
-                        value="MEDIUM"
-                        className="cursor-pointer text-xs font-medium focus:bg-muted rounded-lg"
-                      >
+                      <SelectItem value="MEDIUM" className="cursor-pointer text-xs font-medium focus:bg-muted rounded-lg">
                         <div className="flex items-center gap-2 py-0.5">
                           <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
                           <span>🟡 Средний приоритет</span>
                         </div>
                       </SelectItem>
-                      <SelectItem
-                        value="HIGH"
-                        className="cursor-pointer text-xs font-medium focus:bg-muted rounded-lg"
-                      >
+                      <SelectItem value="HIGH" className="cursor-pointer text-xs font-medium focus:bg-muted rounded-lg">
                         <div className="flex items-center gap-2 py-0.5">
                           <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
                           <span>🟠 Высокий приоритет</span>
                         </div>
                       </SelectItem>
-                      <SelectItem
-                        value="URGENT"
-                        className="cursor-pointer text-xs font-medium focus:bg-muted rounded-lg"
-                      >
+                      <SelectItem value="URGENT" className="cursor-pointer text-xs font-medium focus:bg-muted rounded-lg">
                         <div className="flex items-center gap-2 py-0.5">
                           <span className="w-2 h-2 rounded-full bg-red-500 shrink-0 animate-pulse" />
                           <span>🔴 Критический статус</span>
@@ -236,84 +226,7 @@ export function CreateDealDialog({
               )}
             />
 
-            <div className="space-y-2 pt-2">
-              <div className="flex items-center justify-between border-b pb-1">
-                <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">
-                  Кастомные CRM поля ({fields.length})
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => append({ key: '', value: '' })}
-                  disabled={isPending}
-                  className="h-7 text-[10px] font-bold gap-1 rounded-lg border-primary/20 text-primary hover:bg-primary/5 px-2.5 transition-all"
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>Добавить поле</span>
-                </Button>
-              </div>
-
-              {fields.length === 0 ? (
-                <div className="text-[11px] text-muted-foreground/50 italic text-center py-2 bg-muted/10 rounded-xl border border-dashed select-none">
-                  Нет кастомных полей. Нажмите кнопку выше для добавления.
-                </div>
-              ) : (
-                <div className="space-y-3 max-h-[200px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-muted-foreground/20">
-                  {fields.map((item, index) => (
-                    <div
-                      key={item.id}
-                      className="flex items-start gap-2 animate-in fade-in slide-in-from-top-1 duration-150"
-                    >
-                      <FormField
-                        control={form.control}
-                        name={`customFields.${index}.key`}
-                        render={({ field }) => (
-                          <FormItem className="flex-1 space-y-0">
-                            <FormControl>
-                              <Input
-                                placeholder="Напр. Телефон, Город"
-                                {...field}
-                                disabled={isPending}
-                                className="bg-muted/30 border-none focus-visible:ring-1 focus-visible:ring-primary rounded-xl h-9 text-xs font-medium"
-                              />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name={`customFields.${index}.value`}
-                        render={({ field }) => (
-                          <FormItem className="flex-1 space-y-0">
-                            <FormControl>
-                              <Input
-                                placeholder="Значение поля"
-                                {...field}
-                                disabled={isPending}
-                                className="bg-muted/30 border-none focus-visible:ring-1 focus-visible:ring-primary rounded-xl h-9 text-xs"
-                              />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => remove(index)}
-                        disabled={isPending}
-                        className="h-9 w-9 text-muted-foreground hover:text-destructive hover:bg-destructive/5 rounded-xl shrink-0 transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <CustomFieldsSection form={form} isPending={isPending} />
 
             <DialogFooter className="pt-4 gap-2 sm:gap-0 border-t border-muted/20">
               <Button
