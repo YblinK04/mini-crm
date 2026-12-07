@@ -5,43 +5,10 @@ import { contactService } from '@/services/contact.service';
 import { messageService } from '@/services/message.service';
 import { events } from '@/lib/events';
 import { rateLimiter } from '@/lib/rate-limiter';
-// import { NaiveBayesClassifier } from '@/lib/classifier';        // Bayes off
-// import { seedDefaultExamples } from '@/lib/classifier/seed-runner'; // Bayes off
 import { getAdapter } from './registry';
 import { getOrCreateInboxPipeline } from '@/lib/inbox-pipeline';
 import type { IncomingMessage } from './types';
 
-// ── Bayes classifier — временно отключён ─────────────────────────
-// Весь блок сохранён для будущего возврата к ML-фильтру.
-// Раскомментировать вместе с блоком в handleIncomingMessage.
-//
-// interface CachedClassifier {
-//   classifier: NaiveBayesClassifier;
-//   loadedAt: number;
-//   examplesCount: number;
-// }
-//
-// const CLASSIFIER_TTL_MS = 60 * 60 * 1000;
-// const classifierCache = new Map<string, CachedClassifier>();
-//
-// async function getClassifier(organizationId: string): Promise<NaiveBayesClassifier> {
-//   const cached = classifierCache.get(organizationId);
-//   const now = Date.now();
-//   if (cached && now - cached.loadedAt < CLASSIFIER_TTL_MS) return cached.classifier;
-//   const examples = await prisma.trainingExample.findMany({
-//     where: { organizationId },
-//     select: { text: true, label: true },
-//   });
-//   const classifier = new NaiveBayesClassifier();
-//   classifier.train(examples);
-//   classifierCache.set(organizationId, { classifier, loadedAt: now, examplesCount: examples.length });
-//   return classifier;
-// }
-
-/**
- * Stub — вызывается из POST /api/messages/[id]/label.
- * Если Bayes включён обратно — раскомментировать `classifierCache.delete(...)`.
- */
 export function invalidateClassifier(_organizationId: string): void {
   // classifierCache.delete(_organizationId);
 }
@@ -59,10 +26,12 @@ export async function handleIncomingMessage(msg: IncomingMessage): Promise<void>
     if (settings.telegramBotToken && msg.channel === 'TELEGRAM') {
       try {
         const tg = await import('./telegram/client');
-        await tg.answerCallbackQuery(
-          settings.telegramBotToken,
-          msg.callbackQueryId,
-        );
+        if (tg.answerCallbackQuery) {
+          await tg.answerCallbackQuery(
+            settings.telegramBotToken,
+            msg.callbackQueryId,
+          );
+        }
       } catch (e) {
         console.error('[handler] answerCallbackQuery failed:', e);
       }
@@ -97,36 +66,6 @@ export async function handleIncomingMessage(msg: IncomingMessage): Promise<void>
     }
   }
 
-  // ── Bayes classifier — временно отключён ─────────────────────────
-  // Ранее: seed examples + predict + auto-drop SPAM.
-  // Причина отключения: ложные срабатывания на не-IT сферах,
-  // ghost feature, потеря реальных лидов.
-  // Включать при 200+ лейблов и 50+ спамах/день.
-  //
-  // const examplesCount = await prisma.trainingExample.count({ where: { organizationId } });
-  // if (examplesCount === 0) {
-  //   void seedDefaultExamples(organizationId).catch((e) =>
-  //     console.error('[handler] seed failed:', e),
-  //   );
-  // }
-  //
-  // const classifier = await getClassifier(organizationId);
-  // const prediction = classifier.predict(msg.text);
-  //
-  // if (prediction.confidence >= 0.3) {
-  //   console.log(
-  //     `[bayes] "${msg.text.slice(0, 50)}..." -> ${prediction.label} (${(prediction.confidence * 100).toFixed(0)}%)`,
-  //   );
-  // }
-  //
-  // ⚠️ Никогда не включать auto-drop без фидбек-лупа и UI-подтверждения.
-  // Причина: на 17 seed-примерах классификатор систематически ошибается,
-  // и реальный лид теряется молча.
-  // if (prediction.label === 'SPAM' && prediction.confidence > 0.6) {
-  //   console.log(`[bayes] Спам отсечён: ${msg.externalChatId}`);
-  //   return;
-  // }
-
   const contact = await contactService.findOrCreateByExternalId({
     organizationId,
     channel: msg.channel,
@@ -135,7 +74,6 @@ export async function handleIncomingMessage(msg: IncomingMessage): Promise<void>
     username: msg.username,
   });
 
-  // ✅ ИСПРАВЛЕНО: передаём msg.channel в функцию создания сделки
   const dealId = await findOrCreateDealForContact(
     organizationId,
     contact.id,
@@ -218,7 +156,6 @@ async function sendWelcomeButton(params: {
 
 const DEAL_LOCK = new Map<string, Promise<string | null>>();
 
-// ✅ ИСПРАВЛЕНО: добавлен параметр channel
 async function findOrCreateDealForContactInner(
   organizationId: string,
   contactId: string,
@@ -251,7 +188,16 @@ async function findOrCreateDealForContactInner(
       ? `Заявка: ${contactName}`
       : 'Новая заявка из чата';
 
-  // ✅ ИСПРАВЛЕНО: добавлено поле channel при создании сделки
+  const sourceMap: Record<string, string> = {
+    TELEGRAM: 'Telegram',
+    WEB: 'Веб-чат',
+    WHATSAPP: 'WhatsApp',
+    EMAIL: 'Email',
+    PHONE: 'Телефон',
+    MEETING: 'Встреча',
+    CRM_CHAT: 'Чат CRM',
+  };
+
   const newDeal = await prisma.deal.create({
     data: {
       organizationId,
@@ -260,17 +206,17 @@ async function findOrCreateDealForContactInner(
       title,
       contacts: { connect: { id: contactId } },
       channel: channel,
+      source: sourceMap[channel] || channel,
       budget: 0,
       priority: 'MEDIUM',
     },
     select: { id: true },
   });
 
-  console.log(`📥 [INBOX] Новая сделка ${newDeal.id} создана в "Входящих" с каналом ${channel}`);
+  console.log(`📥 [INBOX] Новая сделка ${newDeal.id} создана в "Входящих" с каналом ${channel} и source ${sourceMap[channel] || channel}`);
   return newDeal.id;
 }
 
-// ✅ ИСПРАВЛЕНО: добавлен параметр channel
 async function findOrCreateDealForContact(
   organizationId: string,
   contactId: string,
@@ -281,7 +227,6 @@ async function findOrCreateDealForContact(
   const inflight = DEAL_LOCK.get(lockKey);
   if (inflight) return inflight;
 
-  // ✅ ИСПРАВЛЕНО: передаём channel во внутреннюю функцию
   const promise = findOrCreateDealForContactInner(
     organizationId,
     contactId,

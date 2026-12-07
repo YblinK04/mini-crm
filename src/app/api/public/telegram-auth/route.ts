@@ -6,7 +6,7 @@ import { getSettings } from '@/lib/settings';
 import { getOrCreateInboxPipeline } from '@/lib/inbox-pipeline';
 
 const AuthSchema = z.object({
-  initData: z.string(), 
+  initData: z.string(),
   userData: z.object({
     telegramId: z.string(),
     firstName: z.string().optional(),
@@ -51,7 +51,7 @@ function validateTelegramInitData(initData: string, botToken: string): boolean {
     if (authDate) {
       const authTimestamp = parseInt(authDate, 10);
       const now = Math.floor(Date.now() / 1000);
-      const MAX_AGE = 24 * 60 * 60; 
+      const MAX_AGE = 24 * 60 * 60;
       
       if (now - authTimestamp > MAX_AGE) {
         console.error('[TELEGRAM_AUTH] initData expired (older than 24 hours)');
@@ -150,14 +150,15 @@ export async function POST(req: Request) {
         throw new Error('Нет этапов в Воронке входящих сообщений');
       }
 
-        deal = await prisma.deal.create({
+      deal = await prisma.deal.create({
         data: {
           organizationId: settings.organizationId,
           pipelineId: inbox.id,
           stageId: firstStage.id,
           title: `Заявка из Mini App: ${firstName || 'Клиент'}`,
           contacts: { connect: { id: contact.id } },
-          channel: 'WEB', 
+          channel: 'WEB',
+          source: 'Mini App',
         },
         select: { id: true, publicToken: true, publicTokenExpiresAt: true },
       });
@@ -169,7 +170,7 @@ export async function POST(req: Request) {
     }
 
     let token = deal.publicToken;
-    const tokenExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 дней
+    const tokenExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     if (!token || (deal.publicTokenExpiresAt && deal.publicTokenExpiresAt < new Date())) {
       token = randomBytes(32).toString('base64url');

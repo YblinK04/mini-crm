@@ -72,7 +72,8 @@ export async function POST(
       select: {
         id: true,
         organizationId: true,
-        channel: true, 
+        channel: true,
+        source: true,
         publicTokenExpiresAt: true,
         chatClosedAt: true,
         contacts: {
@@ -111,12 +112,15 @@ export async function POST(
       );
     }
 
-    if (!deal.channel || deal.channel === 'TELEGRAM') {
+    if (!deal.channel || deal.channel === 'TELEGRAM' || !deal.source) {
       await prisma.deal.update({
         where: { id: deal.id },
-        data: { channel: 'WEB' },
+        data: { 
+          channel: 'WEB',
+          source: deal.source || 'Веб-чат',
+        },
       });
-      console.log(`[PUBLIC_CHAT] Updated deal ${deal.id} channel to WEB`);
+      console.log(`[PUBLIC_CHAT] Updated deal ${deal.id} channel to WEB, source to ${deal.source || 'Веб-чат'}`);
     }
 
     let contactId = deal.contacts[0]?.id;
