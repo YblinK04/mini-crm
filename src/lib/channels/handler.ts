@@ -135,10 +135,12 @@ export async function handleIncomingMessage(msg: IncomingMessage): Promise<void>
     username: msg.username,
   });
 
+  // ✅ ИСПРАВЛЕНО: передаём msg.channel в функцию создания сделки
   const dealId = await findOrCreateDealForContact(
     organizationId,
     contact.id,
     contact.firstName,
+    msg.channel,
   );
 
   const { message, created } = await messageService.save({
@@ -216,10 +218,12 @@ async function sendWelcomeButton(params: {
 
 const DEAL_LOCK = new Map<string, Promise<string | null>>();
 
+// ✅ ИСПРАВЛЕНО: добавлен параметр channel
 async function findOrCreateDealForContactInner(
   organizationId: string,
   contactId: string,
   contactName: string,
+  channel: string,
 ): Promise<string | null> {
   const existing = await prisma.deal.findFirst({
     where: {
@@ -247,6 +251,7 @@ async function findOrCreateDealForContactInner(
       ? `Заявка: ${contactName}`
       : 'Новая заявка из чата';
 
+  // ✅ ИСПРАВЛЕНО: добавлено поле channel при создании сделки
   const newDeal = await prisma.deal.create({
     data: {
       organizationId,
@@ -254,29 +259,34 @@ async function findOrCreateDealForContactInner(
       stageId: firstStage.id,
       title,
       contacts: { connect: { id: contactId } },
+      channel: channel,
       budget: 0,
       priority: 'MEDIUM',
     },
     select: { id: true },
   });
 
-  console.log(`📥 [INBOX] Новая сделка ${newDeal.id} создана в "Входящих"`);
+  console.log(`📥 [INBOX] Новая сделка ${newDeal.id} создана в "Входящих" с каналом ${channel}`);
   return newDeal.id;
 }
 
+// ✅ ИСПРАВЛЕНО: добавлен параметр channel
 async function findOrCreateDealForContact(
   organizationId: string,
   contactId: string,
   contactName: string,
+  channel: string,
 ): Promise<string | null> {
   const lockKey = `${organizationId}:${contactId}`;
   const inflight = DEAL_LOCK.get(lockKey);
   if (inflight) return inflight;
 
+  // ✅ ИСПРАВЛЕНО: передаём channel во внутреннюю функцию
   const promise = findOrCreateDealForContactInner(
     organizationId,
     contactId,
     contactName,
+    channel,
   ).finally(() => {
     DEAL_LOCK.delete(lockKey);
   });

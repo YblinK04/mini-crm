@@ -165,3 +165,31 @@ export async function setMyDescription(
 export async function deleteMyCommands(botToken: string): Promise<boolean> {
   return callTelegram<boolean>(botToken, 'deleteMyCommands');
 }
+
+export async function answerCallbackQuery(
+  botToken: string,
+  callbackQueryId: string,
+  text?: string,
+): Promise<void> {
+  const url = `${API_BASE}/bot${botToken}/answerCallbackQuery`;
+  
+  const body: Record<string, unknown> = {
+    callback_query_id: callbackQueryId,
+  };
+  
+  if (text) {
+    body.text = text;
+    body.show_alert = false;
+  }
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`answerCallbackQuery failed: ${response.status} ${errorText}`);
+  }
+}
