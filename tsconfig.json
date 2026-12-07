@@ -35,7 +35,7 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "**/*.mts"
-, "src/app/api/deals/[id]/move-to-pipeline"  ],
+, "src/app/api/deals/[id]/move-to-pipeline", "src/app/api/settings/telegram/setup-mini-app"  ],
   "exclude": [
     "node_modules"
   ]
