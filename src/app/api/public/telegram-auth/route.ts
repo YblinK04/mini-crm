@@ -150,14 +150,14 @@ export async function POST(req: Request) {
         throw new Error('Нет этапов в Воронке входящих сообщений');
       }
 
-      deal = await prisma.deal.create({
+        deal = await prisma.deal.create({
         data: {
           organizationId: settings.organizationId,
           pipelineId: inbox.id,
           stageId: firstStage.id,
-          title: `Заявка из TG: ${firstName || 'Клиент'}`,
+          title: `Заявка из Mini App: ${firstName || 'Клиент'}`,
           contacts: { connect: { id: contact.id } },
-          channel: 'TELEGRAM',
+          channel: 'WEB', 
         },
         select: { id: true, publicToken: true, publicTokenExpiresAt: true },
       });

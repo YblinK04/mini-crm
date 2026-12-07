@@ -22,7 +22,7 @@ export function useChatChannel(
 
   const initialChannel: OutChannel | null =
     lastIncomingChannel ??
-    (hasTelegramContact ? 'TELEGRAM' : webToken ? 'WEB' : null);
+    (webToken ? 'WEB' : hasTelegramContact ? 'TELEGRAM' : null);
 
   const [outChannel, setOutChannel] = useState<OutChannel | null>(
     initialChannel,
@@ -37,7 +37,7 @@ export function useChatChannel(
         return hasTelegramContact ? 'TELEGRAM' : null;
       }
       if (current === null) {
-        return lastIncomingChannel ?? initialChannel;
+        return lastIncomingChannel ?? (webToken ? 'WEB' : hasTelegramContact ? 'TELEGRAM' : null);
       }
       return current;
     });
