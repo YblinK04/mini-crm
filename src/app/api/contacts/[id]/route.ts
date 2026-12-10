@@ -84,3 +84,44 @@ export async function PATCH(
     );
   }
 }
+
+
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await auth();
+  if (!session?.user?.organizationId) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const { id } = await params;
+
+  try {
+    const contact = await prisma.contact.findFirst({
+      where: { id, organizationId: session.user.organizationId },
+    });
+
+    if (!contact) {
+      return NextResponse.json({ error: 'Контакт не найден' }, { status: 404 });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        DELETE FROM "_DealContacts" WHERE "B" = ${id}
+      `;
+
+      await tx.contact.delete({
+        where: { id },
+      });
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('[CONTACT_DELETE_ERROR]', {
+      error: error instanceof Error ? error.message : String(error),
+      contactId: id,
+    });
+    return NextResponse.json({ error: 'Не удалось удалить контакт' }, { status: 500 });
+  }
+}

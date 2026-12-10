@@ -49,14 +49,14 @@ export default function InstallPage() {
         <CardContent className="space-y-3 text-sm">
           <p>Войдите по SSH на сервер и выполните:</p>
           <pre className="bg-muted p-3 rounded-lg text-xs overflow-x-auto">
-{`# 1. Загрузите скрипт
-wget https://raw.githubusercontent.com/ВАШ-USER/mini-crm/main/scripts/install.sh
+          {`# 1. Загрузите скрипт
+            wget https://raw.githubusercontent.com/ВАШ-USER/mini-crm/main/scripts/install.sh
 
-# 2. Сделайте исполняемым
-chmod +x install.sh
+            # 2. Сделайте исполняемым
+            chmod +x install.sh
 
-# 3. Запустите (замените на свои данные)
-./install.sh crm.вашсайт.ru admin@вашсайт.ru Пароль123!`}
+            # 3. Запустите (замените на свои данные)
+          ./install.sh crm.вашсайт.ru admin@вашсайт.ru Пароль123!`}
           </pre>
           <p className="text-muted-foreground">
             Через 5–10 минут система будет доступна по адресу{' '}
@@ -94,10 +94,10 @@ chmod +x install.sh
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           <pre className="bg-muted p-3 rounded-lg text-xs overflow-x-auto">
-{`cd /opt/realcrm
-git pull
-docker compose build
-docker compose up -d`}
+            {`cd /opt/realcrm
+              git pull
+              docker compose build
+              docker compose up -d`}
           </pre>
           <p className="text-muted-foreground">
             Обновление занимает 3–5 минут. Данные сохраняются (volume <code>pgdata</code>).

@@ -2,10 +2,19 @@ import { NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
+import { Prisma } from '@prisma/client';
 import { events } from '@/lib/events';
+
+const AttachmentSchema = z.object({
+  url: z.string().url(),
+  name: z.string().max(255),
+  type: z.enum(['image', 'document']),
+  size: z.number().int().positive(),
+});
 
 const SendSchema = z.object({
   text: z.string().trim().min(1, 'Сообщение не может быть пустым').max(4000),
+  attachments: AttachmentSchema.nullable().optional(),
 });
 
 const NO_STORE_HEADERS = {
@@ -115,12 +124,12 @@ export async function POST(
     if (!deal.channel || deal.channel === 'TELEGRAM' || !deal.source) {
       await prisma.deal.update({
         where: { id: deal.id },
-        data: { 
+        data: {
           channel: 'WEB',
           source: deal.source || 'Веб-чат',
         },
       });
-      console.log(`[PUBLIC_CHAT] Updated deal ${deal.id} channel to WEB, source to ${deal.source || 'Веб-чат'}`);
+      console.log(`[PUBLIC_CHAT] Updated deal ${deal.id} channel to WEB`);
     }
 
     let contactId = deal.contacts[0]?.id;
@@ -164,7 +173,11 @@ export async function POST(
       });
     }
 
-    const messageWithContact = await prisma.message.create({
+    const contact = await prisma.contact.findUniqueOrThrow({
+      where: { id: contactId },
+    });
+
+    const message = await prisma.message.create({
       data: {
         organizationId: deal.organizationId,
         contactId,
@@ -174,19 +187,17 @@ export async function POST(
         externalChatId: token,
         externalMessageId: randomUUID(),
         content: parsed.data.text,
+        attachments: parsed.data.attachments ?? Prisma.JsonNull,
         rawPayload: {
           ip,
           userAgent: request.headers.get('user-agent') ?? null,
         },
       },
-      include: { contact: true },
     });
-
-    const { contact, ...messageForEmit } = messageWithContact;
 
     void events
       .emit('message.received', {
-        message: messageForEmit,
+        message,
         contact,
         dealId: deal.id,
         organizationId: deal.organizationId,
@@ -195,10 +206,11 @@ export async function POST(
 
     return NextResponse.json(
       {
-        id: messageWithContact.id,
-        direction: messageWithContact.direction,
-        content: messageWithContact.content,
-        createdAt: messageWithContact.createdAt,
+        id: message.id,
+        direction: message.direction,
+        content: message.content,
+        createdAt: message.createdAt,
+        attachments: message.attachments,
       },
       { status: 201, headers: NO_STORE_HEADERS },
     );

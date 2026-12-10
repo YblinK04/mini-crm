@@ -15,7 +15,7 @@ interface Activity {
   content: string;
   metadata: any;
   createdAt: string;
-  user: { id: string; name: string | null; email: string | null; role: 'OWNER' | 'ADMIN' | 'MANAGER' } | null; // <-- user может быть null
+  user: { id: string; name: string | null; email: string | null; role: 'OWNER' | 'ADMIN' | 'MANAGER' } | null; 
 }
 
 const TYPE_ICON: Record<string, typeof MessageSquare> = {
@@ -55,7 +55,7 @@ export function DealActivityLog({ dealId }: { dealId: string }) {
   const { data, isLoading, error } = useQuery<{ activities: Activity[] }>({
     queryKey: ['deal-activity', dealId],
     queryFn: async () => {
-      const res = await fetch(`/api/deals/${dealId}/comments`); // Убедись, что путь совпадает с твоим API роутом
+      const res = await fetch(`/api/deals/${dealId}/comments`); 
       if (!res.ok) throw new Error('Не удалось загрузить историю');
       return res.json();
     },

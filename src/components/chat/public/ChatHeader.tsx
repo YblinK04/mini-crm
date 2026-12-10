@@ -8,9 +8,10 @@ import { useEffect, useState } from 'react';
 
 interface ChatHeaderProps {
   organizationName: string;
+  companyLogo?: string | null;
 }
 
-export function ChatHeader({ organizationName }: ChatHeaderProps) {
+export function ChatHeader({ organizationName, companyLogo }: ChatHeaderProps) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -27,9 +28,17 @@ export function ChatHeader({ organizationName }: ChatHeaderProps) {
   return (
     <header className="flex items-center gap-3 px-4 py-3 border-b border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 shrink-0 z-10">
       <div className="relative shrink-0">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 text-sm font-semibold">
-          {initials}
-        </div>
+        {companyLogo ? (
+          <img
+            src={companyLogo}
+            alt={organizationName}
+            className="h-10 w-10 rounded-full object-contain bg-background border"
+          />
+        ) : (
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 text-sm font-semibold">
+            {initials}
+          </div>
+        )}
         <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-950" />
       </div>
 

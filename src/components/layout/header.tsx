@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { signOut } from 'next-auth/react';
-import { SearchCommand } from './search-command';
 import { NotificationsPopover } from './notifications-popover';
 import { ModeToggle } from '@/components/ui/mode-toggle';
 import { Role } from '@prisma/client';
@@ -47,40 +46,37 @@ export function Header({ user }: HeaderProps) {
       await signOut({ callbackUrl: '/login' });
     } catch (error) {
       console.error('Ошибка при выходе:', error);
-      setIsSigningOut(false); 
+      setIsSigningOut(false);
     }
   };
 
   return (
     <header className="flex h-14 items-center justify-between border-b bg-card/50 backdrop-blur-md px-3 md:px-6 sticky top-0 z-40 w-full gap-2 md:gap-4">
-      
-      <div className="flex-1 flex items-center min-w-0 gap-2">
+      <div className="flex items-center">
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="md:hidden shrink-0 -ml-2"
+          className="md:hidden shrink-0"
           onClick={openMobileMenu}
           aria-label="Открыть навигационное меню"
         >
           <Menu className="h-5 w-5" />
         </Button>
-
-        <div className="w-full max-w-md min-w-0">
-        </div>
       </div>
 
       <div className="flex items-center gap-1.5 md:gap-3 shrink-0">
         <NotificationsPopover />
+
         <ModeToggle />
 
         <div className="h-6 w-[1px] bg-border mx-0.5 hidden sm:block" />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button 
+            <Button
               type="button"
-              variant="ghost" 
+              variant="ghost"
               className="relative h-9 w-9 rounded-full border border-border/50 shadow-sm"
               aria-label="Меню профиля"
               title="Профиль"
@@ -93,7 +89,7 @@ export function Header({ user }: HeaderProps) {
               </Avatar>
             </Button>
           </DropdownMenuTrigger>
-          
+
           <DropdownMenuContent className="w-56" align="end">
             <DropdownMenuLabel className="font-normal p-3">
               <div className="flex flex-col space-y-1">

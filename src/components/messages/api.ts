@@ -1,4 +1,5 @@
 import type { MessageChannel } from '@/lib/channels/types';
+import type { PendingAttachment } from '@/components/chat/shared/ChatComposer';
 
 export interface MessageJSON {
   id: string;
@@ -7,6 +8,19 @@ export interface MessageJSON {
   content: string;
   createdAt: string;
   externalChatId?: string | null;
+  editedAt?: string | null;
+  deletedAt?: string | null;
+  attachments?: {
+    url: string;
+    name: string;
+    type: 'image' | 'document';
+    size: number;
+  } | null;
+  rawPayload?: {
+    systemType?: 'channel_transfer' | string;
+    authorId?: string;
+    [key: string]: unknown; 
+  } | null;
 }
 
 const FETCH_TIMEOUT_MS = 15_000;
@@ -55,12 +69,18 @@ export async function fetchDealMessages(
 export async function sendDealMessage(
   dealId: string,
   text: string,
-  channel?: 'TELEGRAM' | 'WEB', 
+  channel?: 'TELEGRAM' | 'WEB',
+  attachment?: PendingAttachment | null,
 ): Promise<MessageJSON> {
   const res = await fetch('/api/messages/send', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ dealId, text, channel }), 
+    body: JSON.stringify({ 
+      dealId, 
+      text, 
+      channel,
+      attachments: attachment || null, 
+    }),
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(await parseError(res));

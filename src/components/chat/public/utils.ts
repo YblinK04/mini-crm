@@ -1,6 +1,14 @@
-import type { ChatMessage, MessageGroup } from './types';
+import type { ChatMessage } from './types';
 
+export interface MessageGroup {
+  dayKey: string;
+  dayLabel: string;
+  messages: ChatMessage[];
+}
 export const TEMP_ID_PREFIX = 'temp-';
+
+
+
 
 export function isChatMessage(value: unknown): value is ChatMessage {
   if (!value || typeof value !== 'object') return false;

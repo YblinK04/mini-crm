@@ -3,22 +3,32 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { Loader2, RefreshCw, Shield, User } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 interface CreateUserDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
+
+type Role = 'MANAGER' | 'ADMIN';
 
 function generatePassword(): string {
   const alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -28,14 +38,12 @@ function generatePassword(): string {
   return result + '1';
 }
 
-export function CreateUserDialog({
-  open,
-  onOpenChange,
-}: CreateUserDialogProps) {
+export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) {
   const qc = useQueryClient();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState(() => generatePassword());
+  const [role, setRole] = useState<Role>('MANAGER');
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -46,27 +54,30 @@ export function CreateUserDialog({
           name: name.trim(),
           email: email.trim(),
           password,
-          role: 'MANAGER',
+          role,
         }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        const msg =
-          (err as { error?: string }).error ||
-          'Не удалось создать пользователя';
-        throw new Error(msg);
+        throw new Error(
+          (err as { error?: string }).error || 'Не удалось создать пользователя',
+        );
       }
       return res.json();
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['users'] });
-      toast.success('Менеджер создан', {
-        description: `Пароль: ${password} — передайте сотруднику лично`,
-        duration: 15000,
-      });
+      toast.success(
+        role === 'ADMIN' ? 'Администратор создан' : 'Менеджер создан',
+        {
+          description: `Пароль: ${password} — передайте сотруднику лично`,
+          duration: 15000,
+        },
+      );
       setName('');
       setEmail('');
       setPassword(generatePassword());
+      setRole('MANAGER');
       onOpenChange(false);
     },
     onError: (e: Error) => toast.error(e.message),
@@ -76,7 +87,10 @@ export function CreateUserDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Добавить менеджера</DialogTitle>
+          <DialogTitle>Добавить сотрудника</DialogTitle>
+          <DialogDescription className="text-xs">
+            Создайте аккаунт и выберите уровень доступа.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -126,9 +140,37 @@ export function CreateUserDialog({
                 <RefreshCw className="h-4 w-4" />
               </Button>
             </div>
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="user-role">Роль</Label>
+            <Select
+              value={role}
+              onValueChange={(v) => setRole(v as Role)}
+              disabled={mutation.isPending}
+            >
+              <SelectTrigger id="user-role">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="MANAGER">
+                  <span className="flex items-center gap-2">
+                    <User className="h-3.5 w-3.5" />
+                    Менеджер
+                  </span>
+                </SelectItem>
+                <SelectItem value="ADMIN">
+                  <span className="flex items-center gap-2">
+                    <Shield className="h-3.5 w-3.5" />
+                    Администратор
+                  </span>
+                </SelectItem>
+              </SelectContent>
+            </Select>
             <p className="text-[11px] text-muted-foreground">
-              Передайте пароль сотруднику лично. При первом входе он сможет
-              сменить его в профиле.
+              {role === 'MANAGER'
+                ? 'Видит сделки, контакты, задачи и чаты. Не имеет доступа к настройкам и пользователям.'
+                : 'Полный доступ как у вас, кроме управления пользователями и экспорта базы.'}
             </p>
           </div>
         </div>
@@ -151,9 +193,13 @@ export function CreateUserDialog({
             }
           >
             {mutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-            ) : null}
-            Создать
+              <>
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                Создание...
+              </>
+            ) : (
+              'Создать'
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>

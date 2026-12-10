@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { randomBytes, createHmac } from 'crypto';
+import { randomBytes, createHmac, createHash } from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { getSettings } from '@/lib/settings';
 import { getOrCreateInboxPipeline } from '@/lib/inbox-pipeline';
+import { rateLimiter } from '@/lib/rate-limiter';
 
 const AuthSchema = z.object({
   initData: z.string(),
@@ -67,6 +68,22 @@ function validateTelegramInitData(initData: string, botToken: string): boolean {
 }
 
 export async function POST(req: Request) {
+  const ip =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+    req.headers.get('x-real-ip') ??
+    'unknown';
+
+  const rateStatus = rateLimiter.check(`telegram-auth:${ip}`, 10, 60_000);
+  if (rateStatus.limited) {
+    return NextResponse.json(
+      { error: 'Слишком много попыток. Попробуйте позже.' },
+      { 
+        status: 429,
+        headers: { 'Retry-After': String(rateStatus.retryAfterSec) }
+      },
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = AuthSchema.safeParse(body);
   
@@ -93,8 +110,9 @@ export async function POST(req: Request) {
 
   if (!validateTelegramInitData(initData, settings.telegramBotToken)) {
     console.error('[TELEGRAM_AUTH] Invalid initData signature - possible attack attempt', {
-      telegramId: userData.telegramId,
-      username: userData.username,
+      telegramIdHash: createHash('sha256').update(userData.telegramId).digest('hex').slice(0, 8),
+      username: userData.username ? '***' : undefined,
+      ip,
     });
     return NextResponse.json(
       { error: 'Неверная подпись данных. Откройте приложение через Telegram-бота.' },
@@ -128,7 +146,7 @@ export async function POST(req: Request) {
 
     console.log('[TELEGRAM_AUTH] Contact upserted:', {
       contactId: contact.id,
-      telegramId,
+      telegramIdHash: createHash('sha256').update(telegramId).digest('hex').slice(0, 8),
       organizationId: settings.organizationId,
     });
 
@@ -193,8 +211,9 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error('[TELEGRAM_AUTH_ERROR]', {
       error: error instanceof Error ? error.message : String(error),
-      telegramId: userData.telegramId,
+      telegramIdHash: createHash('sha256').update(userData.telegramId).digest('hex').slice(0, 8),
       organizationId: settings.organizationId,
+      ip,
     });
     
     return NextResponse.json(

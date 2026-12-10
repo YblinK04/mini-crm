@@ -98,6 +98,7 @@ export function registerAutoReply() {
                   externalMessageId: result.externalId,
                   content: text,
                   rawPayload: { autoReply: true },
+                  isAutoReply: true, 
                 },
               });
               break;
@@ -114,6 +115,7 @@ export function registerAutoReply() {
                   externalMessageId: `auto_${randomUUID()}`,
                   content: text,
                   rawPayload: { autoReply: true },
+                  isAutoReply: true, 
                 },
               });
               break;

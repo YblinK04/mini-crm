@@ -15,6 +15,13 @@ export type SaveMessageResult = {
   created: boolean;
 };
 
+export type MessageAttachment = {
+  url: string;
+  name: string;
+  type: 'image' | 'document';
+  size: number;
+};
+
 export class MessageService {
   constructor(private prisma: PrismaClient = globalPrisma) {}
 
@@ -28,6 +35,7 @@ export class MessageService {
     externalMessageId: string;
     content: string;
     rawPayload?: unknown;
+    attachments?: MessageAttachment | null;
   }): Promise<SaveMessageResult> {
     try {
       const message = await this.prisma.message.create({
@@ -41,6 +49,12 @@ export class MessageService {
           externalMessageId: data.externalMessageId,
           content: data.content,
           rawPayload: (data.rawPayload ?? {}) as Prisma.InputJsonValue,
+          attachments:
+            data.attachments === undefined
+              ? undefined
+              : data.attachments === null
+                ? Prisma.JsonNull
+                : (data.attachments as Prisma.InputJsonValue),
         },
       });
       return { message, created: true };

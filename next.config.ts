@@ -53,6 +53,17 @@ const NODE_BUILTINS = [
 ];
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
+
+  experimental: {
+    optimizePackageImports: [
+      'lucide-react',
+      'recharts',
+      'date-fns',
+      '@radix-ui/react-icons',
+    ],
+  },
+
   serverExternalPackages: NODE_ONLY_PACKAGES,
 
    typescript: {

@@ -95,6 +95,7 @@ export async function handleIncomingMessage(msg: IncomingMessage): Promise<void>
 
   if (!created) return;
 
+
   if (dealId && settings.telegramBotToken && msg.channel === 'TELEGRAM') {
     void sendWelcomeButton({
       botToken: settings.telegramBotToken,
@@ -213,7 +214,9 @@ async function findOrCreateDealForContactInner(
     select: { id: true },
   });
 
-  console.log(`📥 [INBOX] Новая сделка ${newDeal.id} создана в "Входящих" с каналом ${channel} и source ${sourceMap[channel] || channel}`);
+  console.log(
+    `📥 [INBOX] Новая сделка ${newDeal.id} создана в "Входящих" с каналом ${channel} и source ${sourceMap[channel] || channel}`,
+  );
   return newDeal.id;
 }
 

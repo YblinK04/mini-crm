@@ -1,20 +1,27 @@
+export interface ChatMessageAttachment {
+  url: string;
+  name: string;
+  type: 'image' | 'document';
+  size: number;
+}
+
 export interface ChatMessage {
   id: string;
   direction: 'IN' | 'OUT';
   content: string;
   createdAt: string;
+  attachments?: ChatMessageAttachment | null;
 }
 
-export interface MessageGroup {
-  dayKey: string;
-  dayLabel: string;
-  messages: ChatMessage[];
+export interface PublicChatOrganization {
+  name: string;
+  companyLogo?: string | null;
 }
 
 export interface ActiveChatData {
   status: 'active';
   id: string;
-  organization: { name: string };
+  organization: PublicChatOrganization;
   contactName: string | null;
   messages: ChatMessage[];
 }
@@ -47,5 +54,4 @@ export type ChatState =
   | ExpiredChatData
   | NotFoundChatData;
 
-// Для удобства в компонентах:
 export type NonActiveChatData = Exclude<ChatState, ActiveChatData>;

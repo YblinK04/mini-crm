@@ -35,7 +35,13 @@ export async function GET(
         organizationId: true,
         chatClosedAt: true,
         publicTokenExpiresAt: true,
-        organization: { select: { name: true } },
+        organization: {
+          select: {
+            name: true,
+            companyName: true,
+            companyLogo: true,
+          },
+        },
         contacts: {
           take: 1,
           orderBy: { createdAt: 'asc' },
@@ -58,6 +64,7 @@ export async function GET(
             content: true,
             direction: true,
             createdAt: true,
+            attachments: true, 
           },
         },
       },
@@ -70,11 +77,13 @@ export async function GET(
       );
     }
 
+    const getOrgName = () => deal.organization.companyName || deal.organization.name;
+
     if (deal.publicTokenExpiresAt && deal.publicTokenExpiresAt < new Date()) {
       return NextResponse.json(
         {
           status: 'expired',
-          organizationName: deal.organization.name,
+          organizationName: getOrgName(),
         },
         { status: 410, headers: NO_STORE_HEADERS },
       );
@@ -86,7 +95,7 @@ export async function GET(
       return NextResponse.json(
         {
           status: 'blocked',
-          organizationName: deal.organization.name,
+          organizationName: getOrgName(),
           contactFirstName: contact.firstName,
         },
         { status: 403, headers: NO_STORE_HEADERS },
@@ -97,7 +106,7 @@ export async function GET(
       return NextResponse.json(
         {
           status: 'closed',
-          organizationName: deal.organization.name,
+          organizationName: getOrgName(),
           contactFirstName: contact?.firstName ?? null,
         },
         { status: 410, headers: NO_STORE_HEADERS },
@@ -108,7 +117,10 @@ export async function GET(
       {
         status: 'active',
         id: deal.id,
-        organization: deal.organization,
+        organization: {
+          name: getOrgName(),
+          companyLogo: deal.organization.companyLogo,
+        },
         contactName: contact?.firstName ?? null,
         messages: deal.messages.reverse(),
       },

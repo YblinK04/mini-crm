@@ -10,10 +10,18 @@ import { NotFoundError } from '@/lib/errors';
 import { getSettings } from '@/lib/settings';
 import * as tg from '@/lib/channels/telegram/client';
 
+const AttachmentSchema = z.object({
+  url: z.string().min(1, 'URL не может быть пустым'),
+  name: z.string().max(255),
+  type: z.enum(['image', 'document']),
+  size: z.number().int().positive(),
+});
+
 const SendSchema = z.object({
   dealId: z.string().cuid(),
   text: z.string().trim().min(1, 'Сообщение не может быть пустым').max(4000),
   channel: z.enum(['TELEGRAM', 'WEB']).optional(),
+  attachments: AttachmentSchema.nullable().optional(),
 });
 
 export async function POST(request: Request): Promise<Response> {
@@ -29,13 +37,14 @@ export async function POST(request: Request): Promise<Response> {
 
   const parsed = SendSchema.safeParse(body);
   if (!parsed.success) {
+    console.error('[SEND_MESSAGE_VALIDATION_ERROR]', parsed.error.flatten());
     return NextResponse.json(
       { error: 'Validation failed', details: parsed.error.flatten() },
       { status: 422 },
     );
   }
 
-  const { dealId, text, channel: requestedChannel } = parsed.data;
+  const { dealId, text, channel: requestedChannel, attachments } = parsed.data;
   const { organizationId } = session.user;
 
   try {
@@ -137,6 +146,7 @@ export async function POST(request: Request): Promise<Response> {
         externalChatId: chatId,
         externalMessageId: result.externalId,
         content: text,
+        attachments: attachments ?? null,
       });
 
       void (async () => {
@@ -185,6 +195,7 @@ export async function POST(request: Request): Promise<Response> {
         externalChatId: deal.publicToken,
         externalMessageId: randomUUID(), 
         content: text,
+        attachments: attachments ?? null,
       });
 
       return NextResponse.json(message, { status: 201 });

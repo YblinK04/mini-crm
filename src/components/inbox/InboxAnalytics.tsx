@@ -134,7 +134,6 @@ export function InboxAnalytics() {
           </Button>
         </div>
 
-        {/* Кнопки периодов ВСЕГДА видны, если не свёрнуто */}
         {!isCollapsed && (
           <div className="flex gap-1 mt-3">
             {VALID_PERIODS.map((p) => (

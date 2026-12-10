@@ -1,17 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import Script from 'next/script';
 import { PublicChat } from '@/components/chat/public/PublicChat';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 declare global {
   interface Window {
     Telegram?: {
       WebApp: {
-        initData: string; 
+        initData: string;
         initDataUnsafe: {
-          user?: { id: number; first_name: string; last_name?: string; username?: string };
+          user?: {
+            id: number;
+            first_name: string;
+            last_name?: string;
+            username?: string;
+          };
           query_id?: string;
         };
         ready: () => void;
@@ -29,12 +35,58 @@ declare global {
   }
 }
 
+const TOKEN_CACHE_KEY = 'mini_app_token';
+const TOKEN_CACHE_TTL = 5 * 60 * 1000; 
+const AUTH_TIMEOUT_MS = 10_000; 
+
+interface CachedToken {
+  token: string;
+  expiresAt: number;
+}
+
+function getCachedToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(TOKEN_CACHE_KEY);
+    if (!raw) return null;
+    const cached: CachedToken = JSON.parse(raw);
+    if (Date.now() > cached.expiresAt) {
+      sessionStorage.removeItem(TOKEN_CACHE_KEY);
+      return null;
+    }
+    return cached.token;
+  } catch {
+    return null;
+  }
+}
+
+function setCachedToken(token: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const cached: CachedToken = {
+      token,
+      expiresAt: Date.now() + TOKEN_CACHE_TTL,
+    };
+    sessionStorage.setItem(TOKEN_CACHE_KEY, JSON.stringify(cached));
+  } catch {
+  }
+}
+
 export default function MiniAppPage() {
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
+    const cached = getCachedToken();
+    if (cached) {
+      setToken(cached);
+      setIsLoading(false);
+    }
+  }, []);
+
+  const authenticate = useCallback(async () => {
     if (typeof window === 'undefined' || !window.Telegram?.WebApp) {
       setError('Пожалуйста, откройте это приложение через Telegram-бота.');
       setIsLoading(false);
@@ -42,12 +94,15 @@ export default function MiniAppPage() {
     }
 
     const tg = window.Telegram.WebApp;
-    
+
     tg.ready();
     tg.expand();
 
-    tg.setHeaderColor('secondary_bg_color');
-    tg.setBackgroundColor('secondary_bg_color');
+    try {
+      tg.setHeaderColor('secondary_bg_color');
+      tg.setBackgroundColor('secondary_bg_color');
+    } catch {
+    }
 
     const user = tg.initDataUnsafe?.user;
 
@@ -57,53 +112,98 @@ export default function MiniAppPage() {
       return;
     }
 
-    fetch('/api/public/telegram-auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        initData: tg.initData, 
-        userData: {
-          telegramId: String(user.id),
-          firstName: user.first_name,
-          lastName: user.last_name,
-          username: user.username,
-        }
-      }),
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || 'Ошибка авторизации');
-        }
-        return res.json();
-      })
-      .then((data) => {
-        setToken(data.token);
-        setIsLoading(false);
-      })
-      .catch((err) => {
-        console.error('[MINI_APP_AUTH_ERROR]', err);
-        setError(err.message || 'Произошла ошибка при подключении к чату.');
-        setIsLoading(false);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS);
+
+    try {
+      const res = await fetch('/api/public/telegram-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          initData: tg.initData,
+          userData: {
+            telegramId: String(user.id),
+            firstName: user.first_name,
+            lastName: user.last_name,
+            username: user.username,
+          },
+        }),
+        signal: controller.signal,
       });
+
+      clearTimeout(timeoutId);
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Ошибка авторизации');
+      }
+
+      const data = await res.json();
+
+      setCachedToken(data.token);
+      setToken(data.token);
+      setIsLoading(false);
+    } catch (err: unknown) {
+      clearTimeout(timeoutId); 
+
+      const message =
+        err instanceof Error
+          ? err.name === 'AbortError'
+            ? 'Превышено время ожидания. Проверьте подключение.'
+            : err.message
+          : 'Произошла ошибка при подключении к чату.';
+
+      console.error('[MINI_APP_AUTH_ERROR]', err);
+      setError(message);
+      setIsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    if (token) return;
+
+    const waitForTelegram = () => {
+      if (window.Telegram?.WebApp) {
+        authenticate();
+      } else {
+        setTimeout(waitForTelegram, 100);
+      }
+    };
+
+    waitForTelegram();
+  }, [authenticate, token, retryCount]);
+
+  const handleRetry = () => {
+    setError(null);
+    setIsLoading(true);
+    setRetryCount((prev) => prev + 1);
+  };
 
   return (
     <div className="h-[100dvh] w-full bg-background overflow-hidden flex flex-col">
-      <Script 
-        src="https://telegram.org/js/telegram-web-app.js" 
-        strategy="beforeInteractive" 
+      <Script
+        src="https://telegram.org/js/telegram-web-app.js"
+        strategy="afterInteractive"
       />
-      
+
       {isLoading ? (
         <div className="flex h-full flex-1 items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <div className="flex flex-col items-center gap-3">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-xs text-muted-foreground">Загрузка...</p>
+          </div>
         </div>
       ) : error ? (
-        <div className="flex h-full flex-1 flex-col items-center justify-center p-6 text-center text-muted-foreground">
+        <div className="flex h-full flex-1 flex-col items-center justify-center p-6 text-center">
           <AlertCircle className="h-10 w-10 mb-4 text-destructive/70" />
           <p className="font-medium text-foreground mb-1">Что-то пошло не так</p>
-          <p className="text-sm">{error}</p>
+          <p className="text-sm text-muted-foreground mb-4 max-w-xs">
+            {error}
+          </p>
+          <Button onClick={handleRetry} variant="outline" size="sm">
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Повторить
+          </Button>
         </div>
       ) : token ? (
         <PublicChat token={token} />

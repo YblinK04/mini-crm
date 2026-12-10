@@ -28,7 +28,6 @@ export function TransferChannelPopover({ dealId, open, onOpenChange }: TransferC
   const queryClient = useQueryClient();
   const [channel, setChannel] = useState<string>('TELEGRAM');
 
-  // Сброс выбора при закрытии попапа
   useEffect(() => {
     if (!open) {
       setChannel('TELEGRAM');

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
-import { TodayPageClient } from './TodayPageClient';// Импортируем новый файл
+import { TodayPageClient } from './TodayPageClient';
 
 export const metadata = {
   title: 'Задачи',

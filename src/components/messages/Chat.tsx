@@ -1,18 +1,9 @@
 'use client';
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from 'react';
-// import { useMutation } from '@tanstack/react-query';   // Bayes off
-// import { toast } from 'sonner';                        // Bayes off
-// import { TrainingLabel } from '@prisma/client';        // Bayes off
-import { Send, MessageSquare, Loader2, Globe, MessageCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { MessageSquare, Globe, MessageCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -23,8 +14,13 @@ import {
 import { useDealMessages } from './useMessage';
 import { useChatChannel, type OutChannel } from './useChatChannel';
 import { MessageBubble } from './MessageBubble';
-import { QuickReplies } from './QuiсkReplies';
 import { TransferChannelPopover } from './TransferChannelDialog';
+import { useFileUpload } from './useFileUpload';
+import { AttachmentPreviewBar } from './AttachmentPreviewBar';
+import { useMessageActions } from './useMessageActions';
+import { InlineEditBubble } from './InlineEditBubble';
+import { ChatComposer } from './ChatComposer';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface ChatProps {
   dealId: string;
@@ -46,6 +42,15 @@ export function Chat({
   const [isTransferOpen, setIsTransferOpen] = useState(false);
 
   const {
+    attachment,
+    isUploading,
+    fileInputRef,
+    onFileChange,
+    removeAttachment,
+    clearAttachment,
+  } = useFileUpload();
+
+  const {
     outChannel,
     setOutChannel,
     availableChannels,
@@ -53,87 +58,54 @@ export function Chat({
     noChannelAvailable,
   } = useChatChannel(messages, hasTelegramContact, webToken);
 
-  const isPending = send.isPending;
-
-  // ── Bayes off: лейблинг сообщений (👍/👎) временно отключён ──────
-  // Раскомментировать при возврате к ML-фильтру (200+ лейблов в audit_logs).
-  //
-  // const labelMutation = useMutation({
-  //   mutationFn: async ({
-  //     messageId,
-  //     label,
-  //   }: {
-  //     messageId: string;
-  //     label: TrainingLabel;
-  //   }) => {
-  //     const res = await fetch(`/api/messages/${messageId}/label`, {
-  //       method: 'POST',
-  //       headers: { 'Content-Type': 'application/json' },
-  //       body: JSON.stringify({ label }),
-  //     });
-  //     if (!res.ok) {
-  //       const data = await res.json().catch(() => ({}));
-  //       throw new Error(data.error ?? 'Не удалось сохранить метку');
-  //     }
-  //     return res.json();
-  //   },
-  //   onSuccess: () => {
-  //     toast.success('Метка сохранена — модель обновится сразу');
-  //   },
-  //   onError: (err: unknown) => {
-  //     const message =
-  //       err instanceof Error ? err.message : 'Не удалось сохранить метку';
-  //     toast.error(message);
-  //   },
-  // });
-  //
-  // const handleLabel = (messageId: string, label: TrainingLabel) => {
-  //   labelMutation.mutate({ messageId, label });
-  // };
+  const {
+    editingId,
+    editingText,
+    isEditingPending,
+    setEditingText,
+    startEdit,
+    cancelEdit,
+    saveEdit,
+    pendingDeleteMessage,
+    isDeleting,
+    requestDelete,
+    cancelDelete,
+    confirmDelete,
+  } = useMessageActions(dealId);
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isAtBottomRef = useRef(true);
-
-  const handleScroll = () => {
-    const el = scrollRef.current;
-    if (!el) return;
-    isAtBottomRef.current =
-      el.scrollHeight - el.scrollTop - el.clientHeight <
-      SCROLL_BOTTOM_THRESHOLD;
-  };
-
-  const lastId = messages[messages.length - 1]?.id;
   useEffect(() => {
     const el = scrollRef.current;
     if (el && isAtBottomRef.current) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [lastId]);
+  }, [messages]);
 
-  useEffect(() => {
-    const el = textareaRef.current;
+  const handleScroll = () => {
+    const el = scrollRef.current;
     if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
-  }, [text]);
+    isAtBottomRef.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight < SCROLL_BOTTOM_THRESHOLD;
+  };
 
   const handleSend = async () => {
     const trimmed = text.trim();
-    if (!trimmed || isPending || !outChannel) return;
+    if ((!trimmed && !attachment) || send.isPending || !outChannel) return;
 
+    const currentAttachment = attachment;
     setText('');
-    try {
-      await send.mutateAsync({ text: trimmed, channel: outChannel });
-    } catch {
-      setText((prev) => (prev.length > 0 ? prev : trimmed));
-    }
-  };
+    clearAttachment();
 
-  const handleKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      void handleSend();
+    try {
+      await send.mutateAsync({
+        text: trimmed || '📎 Вложение',
+        channel: outChannel,
+        attachment: currentAttachment,
+      });
+    } catch {
+      toast.error('Не удалось отправить сообщение');
+      setText((prev) => (prev.length > 0 ? prev : trimmed));
     }
   };
 
@@ -142,10 +114,11 @@ export function Chat({
       const trimmedPrev = prev.trim();
       return trimmedPrev ? `${trimmedPrev} ${replyText}` : replyText;
     });
-    setTimeout(() => textareaRef.current?.focus(), 50);
+    setTimeout(() => {
+      const textarea = document.querySelector('textarea');
+      if (textarea instanceof HTMLTextAreaElement) textarea.focus();
+    }, 50);
   };
-
-  const canSend = Boolean(text.trim()) && Boolean(outChannel);
 
   return (
     <div className={cn('flex flex-col w-full gap-2', className ?? 'h-[300px]')}>
@@ -194,7 +167,6 @@ export function Chat({
           />
         </div>
       </div>
-
       <div
         ref={scrollRef}
         onScroll={handleScroll}
@@ -215,47 +187,61 @@ export function Chat({
             </span>
           </div>
         ) : (
-          messages.map((m) => (
-            <MessageBubble key={m.id} message={m} />
-          ))
+          messages.map((m) =>
+            editingId === m.id ? (
+              <InlineEditBubble
+                key={m.id}
+                text={editingText}
+                isOut={m.direction === 'OUT'}
+                isPending={isEditingPending}
+                onChangeText={setEditingText}
+                onSave={() => void saveEdit(m.id)}
+                onCancel={cancelEdit}
+              />
+            ) : (
+              <MessageBubble
+                key={m.id}
+                message={m}
+                onEdit={startEdit}
+                onDelete={requestDelete}
+              />
+            ),
+          )
         )}
       </div>
-
-      <div className="flex items-end gap-2 shrink-0 pt-1">
-        <QuickReplies onSelect={handleQuickReplySelect} />
-
-        <Textarea
-          ref={textareaRef}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={handleKey}
-          placeholder={
-            !outChannel && !showChannelPicker
-              ? 'Нет доступных каналов для ответа'
-              : !outChannel
-                ? 'Выберите канал выше для отправки'
-                : 'Написать сообщение... (Enter — отправить)'
-          }
-          aria-label="Текст сообщения"
-          rows={1}
-          disabled={!outChannel && !showChannelPicker}
-          className="min-h-[40px] max-h-[120px] flex-1 resize-none text-xs rounded-xl bg-background"
+      {attachment && (
+        <AttachmentPreviewBar
+          attachment={attachment}
+          onRemove={removeAttachment}
+          disabled={send.isPending}
         />
-        <Button
-          type="button"
-          size="icon"
-          onClick={() => void handleSend()}
-          disabled={!canSend}
-          className="h-10 w-10 shrink-0 rounded-xl"
-          aria-label="Отправить"
-        >
-          {isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <Send className="h-4 w-4" aria-hidden="true" />
-          )}
-        </Button>
-      </div>
+      )}
+      <ChatComposer
+        text={text}
+        setText={setText}
+        onSend={() => void handleSend()}
+        isPending={send.isPending}
+        isUploading={isUploading}
+        attachment={attachment}
+        onFileChange={onFileChange}
+        fileInputRef={fileInputRef}
+        onQuickReply={handleQuickReplySelect}
+        outChannel={outChannel}
+        showChannelPicker={showChannelPicker}
+      />
+      <ConfirmDialog
+        open={Boolean(pendingDeleteMessage)}
+        onOpenChange={(open) => {
+          if (!open) cancelDelete();
+        }}
+        title="Удалить сообщение?"
+        description="Это действие нельзя отменить. Сообщение будет помечено как удалённое и перестанет отображаться в чате."
+        confirmLabel="Удалить"
+        cancelLabel="Отмена"
+        variant="destructive"
+        onConfirm={() => void confirmDelete()}
+        isPending={isDeleting}
+      />
     </div>
   );
 }

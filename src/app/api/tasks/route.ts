@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { taskService } from '@/services/task.service';
 import { CreateTaskSchema } from '@/lib/schemas';
 import { NotFoundError } from '@/lib/errors';
-import { logDealActivity } from '@/services/activity.service'; // <-- ДОБАВЛЕН ИМПОРТ
+import { logDealActivity } from '@/services/activity.service'; 
 
 const TasksQuerySchema = z
   .object({

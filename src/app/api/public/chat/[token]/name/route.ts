@@ -58,11 +58,12 @@ export async function POST(
       select: {
         id: true,
         publicTokenExpiresAt: true,
+        chatClosedAt: true,
         organization: { select: { id: true, isActive: true } },
         contacts: {
           where: { telegramUsername: `web:${token}` },
           take: 1,
-          select: { id: true },
+          select: { id: true, blockedAt: true },
         },
       },
     });
@@ -85,6 +86,20 @@ export async function POST(
       );
     }
 
+    if (deal.chatClosedAt) {
+      return NextResponse.json(
+        { error: 'Чат закрыт' },
+        { status: 410 }
+      );
+    }
+
+    if (deal.contacts[0]?.blockedAt) {
+      return NextResponse.json(
+        { error: 'Контакт заблокирован' },
+        { status: 403 }
+      );
+    }
+
     const existingContact = deal.contacts[0];
     const username = `web:${token}`;
 
@@ -92,7 +107,6 @@ export async function POST(
       firstName: parsed.data.name,
       phone: parsed.data.phone || null,
       email: parsed.data.email || null,
-    
     };
 
     if (existingContact) {

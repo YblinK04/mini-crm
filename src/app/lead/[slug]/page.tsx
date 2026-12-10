@@ -13,7 +13,12 @@ const getOrganization = cache(async (slug: string) => {
   try {
     return await prisma.organization.findUnique({
       where: { publicSlug: slug.toLowerCase() },
-      select: { name: true, isActive: true },
+      select: { 
+        name: true, 
+        companyName: true,    
+        companyLogo: true,    
+        isActive: true 
+      },
     });
   } catch (error) {
     console.error('[PUBLIC_LEAD_PAGE] DB error for slug:', slug, error);
@@ -36,8 +41,10 @@ export async function generateMetadata({
     };
   }
   
+  const displayName = org.companyName || org.name;
+  
   return {
-    title: `Оставить заявку — ${org.name}`,
+    title: `Оставить заявку — ${displayName}`,
     description: 'Оставьте свои контакты, и мы свяжемся с вами',
     robots: { 
       index: false, 
@@ -69,12 +76,23 @@ export default async function PublicLeadPage({
     .map(([key, val]) => `${encodeURIComponent(key)}=${encodeURIComponent(val as string)}`)
     .join('&');
 
+  const displayName = org.companyName || org.name;
+
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-muted/20 p-4">
       <div className="w-full max-w-md space-y-6 bg-background p-6 rounded-2xl shadow-lg border border-muted-foreground/10">
         <div className="text-center space-y-1">
+          {org.companyLogo && (
+            <div className="flex justify-center mb-4">
+              <img
+                src={org.companyLogo}
+                alt={displayName}
+                className="h-16 w-16 object-contain rounded-lg"
+              />
+            </div>
+          )}
           <h1 className="text-2xl font-bold tracking-tight break-words">
-            {org.name}
+            {displayName}
           </h1>
           <p className="text-sm text-muted-foreground">
             Оставьте заявку, и мы свяжемся с вами

@@ -110,7 +110,10 @@ export function PublicChat({ token }: PublicChatProps) {
 
   return (
     <div className="flex flex-col h-full bg-background">
-      <ChatHeader organizationName={activeData.organization.name} />
+      <ChatHeader 
+        organizationName={activeData.organization.name}
+        companyLogo={activeData.organization.companyLogo} 
+        />
 
       <div
         ref={scrollRef}

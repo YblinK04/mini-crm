@@ -2,7 +2,7 @@ import { registerAutoReply } from './auto-reply';
 import { registerAutoTaskOnStage } from './auto-task-on-stage';
 import { registerEmailOnNewLead } from './email-on-new-lead';
 import { registerEmailDailyDigest } from './email-daily-digest';
-
+import '@/lib/notifications-listener'; 
 declare global {
   var __automationRegistered: boolean | undefined;
 }

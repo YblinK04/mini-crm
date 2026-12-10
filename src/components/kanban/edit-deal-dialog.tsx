@@ -76,7 +76,7 @@ export function EditDealDialog({
       await updateDeal.mutateAsync({
         id: payload.id,
         title: payload.title,
-        budget: Math.round(Number(payload.budget) * 100), // <-- УМНОЖАЕМ НА 100
+        budget: Math.round(Number(payload.budget) * 100), 
         description: payload.description,
         priority: payload.priority,
         customFields: payload.customFields,

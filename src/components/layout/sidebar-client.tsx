@@ -70,7 +70,18 @@ export function SidebarClient({
       const data = await res.json();
       return data.count ?? 0;
     },
-    refetchInterval: 7_000,
+    refetchInterval: 2000,
+  });
+
+  const { data: chatsCount = 0 } = useQuery<number>({
+    queryKey: ['inbox-chats-count'],
+    queryFn: async () => {
+      const res = await fetch('/api/inbox/count');
+      if (!res.ok) return 0;
+      const data = await res.json();
+      return data.count ?? 0;
+    },
+    refetchInterval: 2000,
   });
 
   const hasOverflow = pipelines.length > SIDEBAR_PIPELINES_LIMIT;
@@ -169,6 +180,7 @@ export function SidebarClient({
           icon={MessageSquare}
           label="Чаты"
           collapsed={isCurrentlyCollapsed}
+          badge={chatsCount}
         />
       </nav>
 

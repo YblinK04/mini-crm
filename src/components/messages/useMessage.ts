@@ -7,6 +7,7 @@ import {
   sendDealMessage,
   type MessageJSON,
 } from './api';
+import type { PendingAttachment } from '@/components/chat/shared/ChatComposer';
 
 export const messagesKeys = {
   all: ['messages'] as const,
@@ -28,8 +29,16 @@ export function useDealMessages(dealId: string) {
   const queryKey = messagesKeys.byDeal(dealId);
 
   const send = useMutation({
-    mutationFn: ({ text, channel }: { text: string; channel?: 'TELEGRAM' | 'WEB' }) => 
-      sendDealMessage(dealId, text, channel),
+    mutationFn: ({ 
+      text, 
+      channel, 
+      attachment 
+    }: { 
+      text: string; 
+      channel?: 'TELEGRAM' | 'WEB';
+      attachment?: PendingAttachment | null;
+    }) => 
+      sendDealMessage(dealId, text, channel, attachment),
 
     onMutate: async (variables) => {
       await qc.cancelQueries({ queryKey });
@@ -42,6 +51,7 @@ export function useDealMessages(dealId: string) {
         channel: variables.channel ?? 'TELEGRAM',
         content: variables.text,
         createdAt: new Date().toISOString(),
+        attachments: variables.attachment || null,
       };
 
       qc.setQueryData<MessageJSON[]>(queryKey, (old = []) => [

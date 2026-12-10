@@ -24,6 +24,8 @@ model Organization {
    messages Message[]
    quickReplies   QuickReply[]
 
+  companyName  String?  @map("company_name")
+  companyLogo  String?  @map("company_logo") 
   contacts  Contact[]
   auditLogs AuditLog[]
   trainingExamples TrainingExample[]
@@ -142,6 +144,15 @@ model Message {
   trainingExamples TrainingExample[]
   createdAt      DateTime @default(now()) @map("created_at")
 
+  editedAt       DateTime? @map("edited_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  attachmentUrl     String?  @map("attachment_url")
+  attachmentName    String?  @map("attachment_name")
+  attachmentType    String?  @map("attachment_type") 
+  attachmentSize    Int?     @map("attachment_size")
+
+  isAutoReply       Boolean  @default(false)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   contact      Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
   deal         Deal?        @relation(fields: [dealId], references: [id], onDelete: SetNull)

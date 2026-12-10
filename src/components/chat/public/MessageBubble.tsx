@@ -3,7 +3,8 @@
 import { Check, CheckCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatTime, TEMP_ID_PREFIX } from './utils';
-import type { ChatMessage } from './types';
+import type { ChatMessage, ChatMessageAttachment } from './types';
+import { AttachmentPreview } from '@/components/chat/shared/AttachmentPreview';
 
 export function DayDivider({ label }: { label: string }) {
   return (
@@ -27,6 +28,11 @@ export function MessageBubble({
     typeof msg.id === 'string' && msg.id.startsWith(TEMP_ID_PREFIX);
   const time = formatTime(msg.createdAt);
 
+  const hasAttachment =
+    msg.attachments &&
+    typeof msg.attachments === 'object' &&
+    'url' in msg.attachments;
+
   return (
     <div
       className={cn(
@@ -47,6 +53,17 @@ export function MessageBubble({
         )}
       >
         <div className="whitespace-pre-wrap pb-1">{msg.content}</div>
+
+        {hasAttachment && (
+          <div className="mt-2">
+            <AttachmentPreview
+              url={(msg.attachments as ChatMessageAttachment).url}
+              name={(msg.attachments as ChatMessageAttachment).name}
+              type={(msg.attachments as ChatMessageAttachment).type}
+              size={(msg.attachments as ChatMessageAttachment).size}
+            />
+          </div>
+        )}
 
         <div
           className={cn(

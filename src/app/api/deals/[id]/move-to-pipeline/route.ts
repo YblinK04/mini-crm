@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { events } from '@/lib/events';
-import { logDealActivity } from '@/services/activity.service'; // <-- ДОБАВЛЕН ИМПОРТ
+import { logDealActivity } from '@/services/activity.service'; 
 
 const MoveSchema = z.object({
   pipelineId: z.string().cuid(),

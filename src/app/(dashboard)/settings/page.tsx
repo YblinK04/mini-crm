@@ -9,6 +9,7 @@ import {
   Zap,
   Mail,
   Users,
+  Building2, 
   type LucideIcon,
 } from 'lucide-react';
 import { auth } from '@/lib/auth';
@@ -42,6 +43,13 @@ const SECTIONS: SettingsSection[] = [
     description: 'Telegram, MAX, интеграции',
   },
   {
+    href: '/settings/branding', 
+    icon: Building2,
+    title: 'Брендирование',
+    description: 'Название и логотип для публичных страниц',
+    requiresOwnerOrAdmin: true,
+  },
+  {
     href: '/settings/automation',
     icon: Zap,
     title: 'Автоматизация',
@@ -55,12 +63,12 @@ const SECTIONS: SettingsSection[] = [
     description: 'SMTP-сервер, уведомления о заявках, дайджест',
     requiresOwnerOrAdmin: true,
   },
-   {
+  {
     href: '/settings/users',
     icon: Users,
     title: 'Пользователи',
     description: 'Менеджеры, доступ, роли',
-    requiresOwnerOrAdmin: true,   
+    requiresOwnerOrAdmin: true,
   },
 ];
 
