@@ -45,13 +45,18 @@ services:
       TZ: ${TZ:-Europe/Moscow}
       TELEGRAM_POLLING: ${TELEGRAM_POLLING:-false}
       NODE_OPTIONS: "--max-old-space-size=768"
+      UPLOAD_DIR: /app/uploads 
     ports:
       - "127.0.0.1:3000:3000"
+    volumes:
+      - uploads:/app/uploads 
     networks:
       - crm-net
 
 volumes:
   pgdata:
+    driver: local
+  uploads: 
     driver: local
 
 networks:
