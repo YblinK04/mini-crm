@@ -3,10 +3,11 @@ import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { events } from '@/lib/events';
-import { logDealActivity } from '@/services/activity.service'; 
+import { logDealActivity } from '@/services/activity.service';
 
 const MoveSchema = z.object({
   pipelineId: z.string().cuid(),
+  newOrder: z.number().int().nonnegative().optional(), 
 });
 
 export async function POST(
@@ -53,16 +54,32 @@ export async function POST(
     const firstStage = targetPipeline.stages[0];
     const oldStageId = deal.stageId;
 
-    const updated = await prisma.deal.update({
-      where: { id: dealId },
-      data: {
-        pipelineId: targetPipeline.id,
-        stageId: firstStage.id,
-        stageEnteredAt: new Date(),
-      },
+    const targetOrder = parsed.data.newOrder ?? 0;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      if (targetOrder >= 0) {
+        await tx.deal.updateMany({
+          where: {
+            stageId: firstStage.id,
+            pipelineId: targetPipeline.id,
+            organizationId: session.user.organizationId,
+            order: { gte: targetOrder },
+          },
+          data: { order: { increment: 1 } },
+        });
+      }
+
+      return tx.deal.update({
+        where: { id: dealId },
+        data: {
+          pipelineId: targetPipeline.id,
+          stageId: firstStage.id,
+          order: targetOrder, 
+          stageEnteredAt: new Date(),
+        },
+      });
     });
 
-   
     await logDealActivity({
       dealId: updated.id,
       userId: session.user.id,

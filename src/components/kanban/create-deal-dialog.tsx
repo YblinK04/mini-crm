@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { CreateDealSchema } from '@/lib/schemas';
 import { useDealMutations } from '@/store/mutations/useDealMutations';
+import { useIsViewer } from '@/lib/hooks/use-is-viewer'; 
 import {
   Dialog,
   DialogContent,
@@ -33,8 +34,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { CustomFieldsSection } from '@/components/forms/custom-fields-section';
 
-
-
 type FormInput = z.input<typeof CreateDealSchema>;
 type FormOutput = z.output<typeof CreateDealSchema>;
 
@@ -59,8 +58,10 @@ export function CreateDealDialog({
   open,
   onOpenChange,
 }: CreateDealDialogProps) {
+  const isViewer = useIsViewer();
+  
   const { createDeal } = useDealMutations(pipelineId);
-  const isPending = createDeal.isPending;
+  const isDisabled = isViewer || createDeal.isPending;
 
   const form = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(CreateDealSchema),
@@ -79,6 +80,8 @@ export function CreateDealDialog({
   });
 
   const onSubmitHandler = form.handleSubmit((values) => {
+    if (isViewer) return;
+    
     const payload = {
       ...values,
       budget: Math.round(Number(values.budget) * 100),
@@ -107,7 +110,7 @@ export function CreateDealDialog({
       <DialogContent className="sm:max-w-[500px] max-h-[85vh] overflow-y-auto border-none shadow-2xl bg-background text-foreground rounded-2xl scrollbar-thin scrollbar-thumb-muted-foreground/20">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold tracking-tight">
-            Новая сделка
+            {isViewer ? 'Новая сделка (только просмотр)' : 'Новая сделка'}
           </DialogTitle>
         </DialogHeader>
 
@@ -123,7 +126,7 @@ export function CreateDealDialog({
                     <Input
                       placeholder="Напр. Опт автозапчастей или ИП Иванов"
                       {...field}
-                      disabled={isPending}
+                      disabled={isDisabled} 
                       className="bg-muted/30 border-none focus-visible:ring-1 focus-visible:ring-primary rounded-xl h-10 text-sm"
                     />
                   </FormControl>
@@ -144,7 +147,7 @@ export function CreateDealDialog({
                       step="any"
                       min="0"
                       placeholder="0"
-                      disabled={isPending}
+                      disabled={isDisabled} 
                       className="bg-muted/30 border-none focus-visible:ring-1 focus-visible:ring-primary rounded-xl h-10 text-sm font-semibold tracking-tight"
                       value={field.value === 0 || field.value === null ? '' : field.value}
                       onChange={(e) => {
@@ -167,7 +170,7 @@ export function CreateDealDialog({
                   <Select
                     onValueChange={field.onChange}
                     value={field.value}
-                    disabled={isPending}
+                    disabled={isDisabled} 
                   >
                     <FormControl>
                       <SelectTrigger className="bg-muted/30 border-none focus:ring-1 focus:ring-primary text-xs font-semibold rounded-xl h-10">
@@ -218,7 +221,7 @@ export function CreateDealDialog({
                       {...field}
                       value={field.value ?? ''}
                       className="resize-none h-20 bg-muted/30 border-none focus-visible:ring-1 focus-visible:ring-primary rounded-xl text-sm p-3 leading-relaxed"
-                      disabled={isPending}
+                      disabled={isDisabled} 
                     />
                   </FormControl>
                   <FormMessage />
@@ -226,24 +229,25 @@ export function CreateDealDialog({
               )}
             />
 
-            <CustomFieldsSection form={form} isPending={isPending} />
+            <CustomFieldsSection form={form} isPending={isDisabled} />
 
             <DialogFooter className="pt-4 gap-2 sm:gap-0 border-t border-muted/20">
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => onOpenChange(false)}
-                disabled={isPending}
+                disabled={createDeal.isPending} 
                 className="rounded-xl text-xs font-semibold"
               >
                 Отмена
               </Button>
               <Button
                 type="submit"
-                disabled={isPending}
+                disabled={isDisabled} 
+                title={isViewer ? 'Демо-режим: создание недоступно' : undefined}
                 className="min-w-[120px] rounded-xl text-xs font-semibold"
               >
-                {isPending ? 'Создание...' : 'Добавить лид'}
+                {isViewer ? 'Только просмотр' : createDeal.isPending ? 'Создание...' : 'Добавить лид'}
               </Button>
             </DialogFooter>
           </form>

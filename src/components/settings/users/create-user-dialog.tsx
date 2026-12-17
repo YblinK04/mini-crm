@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Loader2, RefreshCw, Shield, User } from 'lucide-react';
+import { Loader2, RefreshCw, Shield, User, Eye } from 'lucide-react'; // ✅ Добавлен Eye
 import {
   Dialog,
   DialogContent,
@@ -28,7 +28,7 @@ interface CreateUserDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-type Role = 'MANAGER' | 'ADMIN';
+type Role = 'MANAGER' | 'ADMIN' | 'VIEWER';
 
 function generatePassword(): string {
   const alphabet = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -67,13 +67,18 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['users'] });
-      toast.success(
-        role === 'ADMIN' ? 'Администратор создан' : 'Менеджер создан',
-        {
-          description: `Пароль: ${password} — передайте сотруднику лично`,
-          duration: 15000,
-        },
-      );
+      
+      const successMessages: Record<Role, string> = {
+        ADMIN: 'Администратор создан',
+        MANAGER: 'Менеджер создан',
+        VIEWER: 'Наблюдатель создан',
+      };
+      
+      toast.success(successMessages[role], {
+        description: `Пароль: ${password} — передайте сотруднику лично`,
+        duration: 15000,
+      });
+      
       setName('');
       setEmail('');
       setPassword(generatePassword());
@@ -82,6 +87,12 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  const roleDescriptions: Record<Role, string> = {
+    MANAGER: 'Видит сделки, контакты, задачи и чаты. Не имеет доступа к настройкам и пользователям.',
+    ADMIN: 'Полный доступ как у вас, кроме управления пользователями и экспорта базы.',
+    VIEWER: 'Может просматривать сделки, контакты и чаты, но не может создавать, редактировать или удалять данные. Идеально для стажёров и наблюдателей.',
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -165,12 +176,16 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
                     Администратор
                   </span>
                 </SelectItem>
+                <SelectItem value="VIEWER">
+                  <span className="flex items-center gap-2">
+                    <Eye className="h-3.5 w-3.5" />
+                    Наблюдатель (только просмотр)
+                  </span>
+                </SelectItem>
               </SelectContent>
             </Select>
             <p className="text-[11px] text-muted-foreground">
-              {role === 'MANAGER'
-                ? 'Видит сделки, контакты, задачи и чаты. Не имеет доступа к настройкам и пользователям.'
-                : 'Полный доступ как у вас, кроме управления пользователями и экспорта базы.'}
+              {roleDescriptions[role]}
             </p>
           </div>
         </div>

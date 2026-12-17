@@ -10,6 +10,7 @@ import { TodayTasksWidget, type DashboardTask } from './today-tasks-widget';
 import { MetricCard } from './MetricCard';
 import { UrgentDealsWidget, type HotDeal } from './UrgentDealsWidget';
 import { StuckDealsWidget } from './StuckDealsWidget';
+import { IncomingLeadsWidget } from './IncomingLeadsWidget'; // ✅ Добавлен импорт
 
 interface DashboardViewProps {
   totalBudgetRaw: number;
@@ -94,10 +95,10 @@ export function DashboardView({
         />
       </div>
 
+      <TodayTasksWidget tasks={todayTasks} />
+
       <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-        <div className={hasUrgent ? '' : 'md:col-span-2 lg:col-span-3'}>
-          <TodayTasksWidget tasks={todayTasks} />
-        </div>
+        <IncomingLeadsWidget />
 
         {hasUrgent && <UrgentDealsWidget deals={urgentDeals} />}
 

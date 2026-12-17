@@ -6,6 +6,7 @@ interface StageStat {
   id: string;
   name: string;
   order: number;
+  outcome: 'NONE' | 'WON' | 'LOST' | null;
   count: number;
   totalBudget: number;
   percentage: number;
@@ -15,6 +16,7 @@ interface ChannelStat {
   channel: string;
   total: number;
   success: number;
+  lost: number; 
   conversion: number;
   totalBudget: number;
 }
@@ -25,7 +27,8 @@ export interface AnalyticsData {
   successBudget: number;
   avgCheck: number;
   lostDeals: number;
-  finalStageName: string;
+  wonStageName: string; 
+  lostStageName: string | null; 
   stages: StageStat[];
   channels: ChannelStat[];
   bestChannel: ChannelStat | null;

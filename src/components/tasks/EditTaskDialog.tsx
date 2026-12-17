@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useIsViewer } from '@/lib/hooks/use-is-viewer'; // ✅ 1. Добавлен импорт
 import {
   Dialog,
   DialogContent,
@@ -24,6 +25,8 @@ type EditTaskDialogProps = {
 };
 
 export function EditTaskDialog({ task, open, onOpenChange }: EditTaskDialogProps) {
+  const isViewer = useIsViewer();
+  
   const queryClient = useQueryClient();
   const [title, setTitle] = useState('');
   const [dateStr, setDateStr] = useState('');
@@ -59,17 +62,23 @@ export function EditTaskDialog({ task, open, onOpenChange }: EditTaskDialogProps
     onError: () => toast.error('Ошибка обновления'),
   });
 
-
   const handleSave = () => {
     if (!title.trim()) return;
+    
+    if (isViewer) return;
+    
     updateMutation.mutate();
   };
+
+  const isDisabled = isViewer || updateMutation.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Редактировать задачу</DialogTitle>
+          <DialogTitle>
+            {isViewer ? 'Редактировать задачу (только просмотр)' : 'Редактировать задачу'}
+          </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
@@ -78,6 +87,7 @@ export function EditTaskDialog({ task, open, onOpenChange }: EditTaskDialogProps
               value={title} 
               onChange={(e) => setTitle(e.target.value)} 
               placeholder="Введите название задачи"
+              disabled={isDisabled} 
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -86,7 +96,8 @@ export function EditTaskDialog({ task, open, onOpenChange }: EditTaskDialogProps
               <Input 
                 type="date" 
                 value={dateStr} 
-                onChange={(e) => setDateStr(e.target.value)} 
+                onChange={(e) => setDateStr(e.target.value)}
+                disabled={isDisabled} 
               />
             </div>
             <div className="space-y-2">
@@ -94,7 +105,7 @@ export function EditTaskDialog({ task, open, onOpenChange }: EditTaskDialogProps
               <Input 
                 type="time" 
                 value={timeStr} 
-                onChange={(e) => setTimeStr(e.target.value)} 
+                onChange={(e) => setTimeStr(e.target.value)}
               />
             </div>
           </div>
@@ -103,19 +114,22 @@ export function EditTaskDialog({ task, open, onOpenChange }: EditTaskDialogProps
           <Button 
             variant="outline" 
             onClick={() => onOpenChange(false)}
-            disabled={updateMutation.isPending}
+            disabled={updateMutation.isPending} 
           >
             Отмена
           </Button>
           <Button 
             onClick={handleSave} 
-            disabled={!title.trim() || updateMutation.isPending}
+            disabled={!title.trim() || isDisabled} 
+            title={isViewer ? 'Демо-режим: редактирование недоступно' : undefined}
           >
             {updateMutation.isPending ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 Сохранение...
               </>
+            ) : isViewer ? (
+              'Только просмотр'
             ) : (
               'Сохранить'
             )}

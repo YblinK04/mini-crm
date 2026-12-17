@@ -75,7 +75,7 @@ export function PublicLinkSettings() {
           Публичная форма заявок
         </CardTitle>
         <CardDescription className="text-xs">
-          Ссылка на форму, где клиенты могут оставить заявку. Она сразу попадет в канбан.
+          Ссылка на форму, где клиенты могут оставить заявку.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

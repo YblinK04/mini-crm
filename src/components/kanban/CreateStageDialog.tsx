@@ -11,6 +11,15 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Award, XCircle, ArrowRight } from 'lucide-react';
 
 interface CreateStageDialogProps {
   pipelineId: string;
@@ -26,6 +35,7 @@ export function CreateStageDialog({
   const { createStage } = useStageMutations(pipelineId);
   const [newStageName, setNewStageName] = useState('');
   const [newStageColor, setNewStageColor] = useState('#3b82f6');
+  const [outcome, setOutcome] = useState('NONE'); 
 
   const handleCreateStageSubmit = useCallback(
     (e: React.FormEvent) => {
@@ -39,17 +49,22 @@ export function CreateStageDialog({
       }
 
       createStage.mutate(
-        { name: trimmedName, color: validatedColor },
+        { 
+          name: trimmedName, 
+          color: validatedColor,
+          outcome, 
+        },
         {
           onSuccess: () => {
             setNewStageName('');
             setNewStageColor('#3b82f6');
+            setOutcome('NONE'); 
             onOpenChange(false);
           },
         }
       );
     },
-    [createStage, newStageColor, newStageName, onOpenChange]
+    [createStage, newStageColor, newStageName, outcome, onOpenChange]
   );
 
   return (
@@ -109,6 +124,46 @@ export function CreateStageDialog({
                 autoComplete="off"
               />
             </div>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-[10px] font-black uppercase text-muted-foreground/50 tracking-widest block mb-1">
+              Исход этапа
+            </Label>
+            <Select
+              value={outcome}
+              onValueChange={(v) => setOutcome(v)}
+              disabled={createStage.isPending}
+            >
+              <SelectTrigger className="h-10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="NONE">
+                  <span className="flex items-center gap-2">
+                    <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                    Обычный этап (в работе)
+                  </span>
+                </SelectItem>
+                <SelectItem value="WON">
+                  <span className="flex items-center gap-2">
+                    <Award className="h-3.5 w-3.5 text-emerald-600" />
+                    Успех (сделка выиграна)
+                  </span>
+                </SelectItem>
+                <SelectItem value="LOST">
+                  <span className="flex items-center gap-2">
+                    <XCircle className="h-3.5 w-3.5 text-red-600" />
+                    Отказ (сделка проиграна)
+                  </span>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-[10px] text-muted-foreground leading-relaxed">
+              {outcome === 'WON' && '✅ Сделки на этом этапе считаются успешными в аналитике.'}
+              {outcome === 'LOST' && '❌ Сделки на этом этапе считаются проигранными.'}
+              {outcome === 'NONE' && '➡️ Промежуточный этап — сделки ещё в работе.'}
+            </p>
           </div>
 
           <DialogFooter className="pt-4 gap-2 sm:gap-0 border-t border-muted/20">

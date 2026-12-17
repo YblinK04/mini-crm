@@ -2,9 +2,9 @@
 # ══════════════════════════════════════════════════════════════
 # RealCRM — установка под ключ на чистый Ubuntu 22.04/24.04 VPS
 # Использование:
-#   ./install.sh <domain> <admin-email> <admin-password>
+#   sudo ./install.sh <domain> <admin-email> <admin-password>
 # Пример:
-#   ./install.sh crm.client.ru owner@client.ru SecretPass123
+#   sudo ./install.sh crm.client.ru owner@client.ru SecretPass123
 # ══════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -13,13 +13,13 @@ ADMIN_EMAIL="${2:-}"
 ADMIN_PASSWORD="${3:-}"
 
 if [ -z "$DOMAIN" ] || [ -z "$ADMIN_EMAIL" ] || [ -z "$ADMIN_PASSWORD" ]; then
-  echo "Использование: $0 <domain> <admin-email> <admin-password>"
-  echo "Пример:        $0 crm.client.ru owner@client.ru SecretPass123"
+  echo "Использование: sudo $0 <domain> <admin-email> <admin-password>"
+  echo "Пример:        sudo $0 crm.client.ru owner@client.ru SecretPass123"
   exit 1
 fi
 
 if [ "$EUID" -ne 0 ]; then
-  echo "❌ Запускать от root (sudo ./install.sh ...)"
+  echo "❌ Запускать от root (используйте sudo ./install.sh ...)"
   exit 1
 fi
 
@@ -44,7 +44,7 @@ if [ "$SERVER_IP" != "$DOMAIN_IP" ]; then
   [[ ! $REPLY =~ ^[Yy]$ ]] && exit 1
 fi
 
-# ── 2. Swap 2 GB ────────────────────────────────────────────
+# ── 2. Swap 2 GB (Критично для сборки Next.js на VPS с 1-2GB RAM) ──
 echo "→ Настройка swap (2 GB)..."
 if [ ! -f /swapfile ]; then
   fallocate -l 2G /swapfile
@@ -95,7 +95,7 @@ if [ -d "$INSTALL_DIR" ]; then
   cd "$INSTALL_DIR"
   git pull
 else
-  # ⚠️ ЗАМЕНИ на свой репозиторий
+  # ⚠️ ВАЖНО: Убедись, что этот репозиторий публичный или ты используешь SSH-ключ/токен
   git clone https://github.com/YblinK04/mini-crm "$INSTALL_DIR"
   cd "$INSTALL_DIR"
 fi
@@ -120,6 +120,7 @@ MASTER_ADMIN_PASSWORD=$ADMIN_PASSWORD
 
 TZ=Europe/Moscow
 TELEGRAM_POLLING=false
+UPLOAD_DIR=/app/uploads
 EOF
 
 chmod 600 .env
@@ -137,6 +138,7 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers HIGH:!aNULL:!MD5;
 
+    # ✅ Лимит на загрузку файлов (соответствует настройкам в коде)
     client_max_body_size 20M;
 
     location / {
@@ -151,7 +153,7 @@ server {
         proxy_read_timeout 120s;
     }
 
-    # SSE/polling не буферизуем
+    # ✅ Отключаем буферизацию для API (важно для SSE/стриминга)
     location /api/ {
         proxy_pass http://127.0.0.1:3000;
         proxy_http_version 1.1;
@@ -177,14 +179,14 @@ nginx -t && systemctl reload nginx
 systemctl enable --now certbot.timer
 
 # ── 9. Docker build + up ────────────────────────────────────
-echo "→ Сборка Docker-образа (5-7 минут)..."
+echo "→ Сборка Docker-образа (это может занять 3-5 минут)..."
 docker compose build
 
 echo "→ Запуск контейнеров..."
 docker compose up -d
 
-# ── 10. Ожидание healthcheck ────────────────────────────────
-echo "→ Ожидание готовности (макс. 120 сек)..."
+# ── 10. Ожидание healthcheck и применение миграций ──────────
+echo "→ Ожидание готовности приложения (макс. 120 сек)..."
 READY=0
 for i in $(seq 1 60); do
   if curl -fsS "http://127.0.0.1:3000/api/health" &>/dev/null; then
@@ -200,16 +202,20 @@ if [ "$READY" -eq 0 ]; then
   exit 1
 fi
 
+# ✅ Принудительное применение миграций (на случай, если entrypoint.sh не сработал)
+echo "→ Применение миграций базы данных..."
+docker compose exec -T app npx prisma migrate deploy || echo "⚠️ Миграции уже применены или не требуются"
+
 # ── 11. Проверка снаружи ────────────────────────────────────
 echo "→ Проверка HTTPS..."
 if curl -fsS "https://$DOMAIN/api/health" &>/dev/null; then
-  echo "✅ HTTPS работает"
+  echo "✅ HTTPS работает корректно"
 else
   echo "⚠️  HTTPS не отвечает — проверьте Nginx: nginx -t && systemctl status nginx"
 fi
 
 # ── 12. Бэкап cron ──────────────────────────────────────────
-echo "→ Настройка ежедневного бэкапа..."
+echo "→ Настройка ежедневного бэкапа БД..."
 mkdir -p /opt/backups
 cat > /etc/cron.daily/realcrm-backup <<'EOF'
 #!/bin/bash
@@ -221,21 +227,20 @@ chmod +x /etc/cron.daily/realcrm-backup
 
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "✅ RealCRM установлена!"
+echo "✅ RealCRM успешно установлена!"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 echo "🌐 Адрес:        https://$DOMAIN"
 echo "👤 Admin email:  $ADMIN_EMAIL"
 echo "🔑 Admin pass:   $ADMIN_PASSWORD"
 echo ""
-echo "Что дальше:"
+echo "Следующие шаги:"
 echo "  1. Откройте https://$DOMAIN/login"
-echo "  2. Войдите с admin credentials (создастся при первом входе)"
-echo "  3. Настройки → Мессенджеры → вставьте токен бота"
-echo "  4. Настройки → Email → настройте SMTP"
+echo "  2. Войдите с указанными данными (админ будет создан автоматически)"
+echo "  3. Перейдите в Настройки → Мессенджеры для подключения Telegram"
 echo ""
-echo "Диагностика:"
+echo "Полезные команды для диагностики:"
 echo "  cd $INSTALL_DIR"
 echo "  docker compose logs -f app"
 echo "  docker compose ps"
-echo ""
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

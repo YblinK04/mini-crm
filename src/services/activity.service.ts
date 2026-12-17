@@ -23,7 +23,6 @@ interface LogParams {
   metadata?: Prisma.InputJsonValue;
 }
 
-
 export async function logDealActivity(
   params: LogParams,
   tx?: Prisma.TransactionClient,

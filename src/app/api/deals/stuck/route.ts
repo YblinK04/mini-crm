@@ -21,15 +21,23 @@ export async function GET() {
         id: true,
         isInbox: true,
         stages: {
-          orderBy: { order: 'desc' },
-          take: 1,
-          select: { order: true },
+          where: { outcome: { in: ['WON', 'LOST'] } },
+          select: { id: true, outcome: true },
         },
       },
     });
 
-    const maxOrderByPipeline = new Map<string, number>(
-      pipelines.map((p) => [p.id, p.stages[0]?.order ?? 0]),
+    const pipelineInfo = new Map<
+      string,
+      { isInbox: boolean; terminalStageIds: Set<string> }
+    >(
+      pipelines.map((p) => [
+        p.id,
+        {
+          isInbox: p.isInbox,
+          terminalStageIds: new Set(p.stages.map((s) => s.id)),
+        },
+      ]),
     );
 
     const candidates = await prisma.deal.findMany({
@@ -45,6 +53,7 @@ export async function GET() {
         priority: true,
         pipelineId: true,
         stageEnteredAt: true,
+        stageId: true, 
         stage: {
           select: { id: true, name: true, order: true },
         },
@@ -61,10 +70,12 @@ export async function GET() {
     });
 
     const stuck = candidates.filter((d) => {
-      if (d.pipeline.isInbox) return true;
+      const info = pipelineInfo.get(d.pipelineId);
+      if (!info) return false;
 
-      const maxOrder = maxOrderByPipeline.get(d.pipelineId) ?? 0;
-      return d.stage.order !== maxOrder;
+      if (info.isInbox) return true;
+
+      return !info.terminalStageIds.has(d.stageId);
     });
 
     const items = stuck.map((d) => {
@@ -81,10 +92,10 @@ export async function GET() {
         pipelineId: d.pipelineId,
         pipelineName: d.pipeline.name,
         isInbox: d.pipeline.isInbox,
-        stageId: d.stage.id,
+        stageId: d.stageId,
         stageName: d.stage.name,
         stageEnteredAt: d.stageEnteredAt,
-        daysStuck: daysStuck(d.stageEnteredAt), 
+        daysStuck: daysStuck(d.stageEnteredAt),
         contactName,
       };
     });

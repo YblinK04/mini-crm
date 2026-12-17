@@ -38,6 +38,7 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
 
   return (
     <div className="flex h-[100dvh] w-full bg-background overflow-hidden text-foreground">
+      
       <Sidebar 
         pipelines={serializedPipelines} 
         userRole={role}

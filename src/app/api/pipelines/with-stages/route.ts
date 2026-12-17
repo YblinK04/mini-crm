@@ -10,7 +10,7 @@ export async function GET(): Promise<Response> {
 
   try {
     const pipelines = await prisma.pipeline.findMany({
-      where: { organizationId: session.user.organizationId },
+      where: { organizationId: session.user.organizationId, isInbox: false },
       orderBy: { createdAt: 'asc' },
       include: {
         stages: {

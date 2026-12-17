@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { requireOwnerOrAdmin } from '@/lib/auth-helpers'
+import { requireOwnerOrAdmin } from '@/lib/auth-helpers';
 import { prisma } from '@/lib/prisma';
 import { logPipelineAudit } from '@/services/pipeline-audit.service';
-
 
 export async function GET(
   _req: Request,
@@ -46,7 +45,9 @@ export async function GET(
         take: 150,
         select: {
           id: true,
-          content: true, 
+          type: true,        
+          content: true,
+          metadata: true,    
           createdAt: true,
           user: { select: { id: true, name: true, email: true, role: true } },
           deal: { select: { id: true, title: true } },
@@ -54,32 +55,33 @@ export async function GET(
       }),
     ]);
 
-    
     const unifiedEvents = [
       ...pipelineEvents.map((e) => ({
         ...e,
         source: 'system' as const,
-        content: null, 
+        content: null,
         deal: null,
       })),
       ...managerNotes.map((e) => ({
         id: e.id,
-        action: 'NOTE_ADDED', 
-        metadata: null,
+        action: e.type,
+        metadata: e.metadata,
         createdAt: e.createdAt,
         user: e.user,
         source: 'manager' as const,
         content: e.content,
         deal: e.deal,
       })),
-    ].sort((a, b) => {
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    }).slice(0, 200);
+    ]
+      .sort((a, b) => {
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      })
+      .slice(0, 200);
 
     return NextResponse.json(
-      { 
-        pipeline: { id: pipeline.id, name: pipeline.name }, 
-        events: unifiedEvents 
+      {
+        pipeline: { id: pipeline.id, name: pipeline.name },
+        events: unifiedEvents,
       },
       { headers: { 'Cache-Control': 'no-store' } },
     );
@@ -91,7 +93,7 @@ export async function GET(
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
-  
+
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -145,7 +147,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     }
 
     const auditAction = mode === 'delete' ? 'DEAL_HISTORY_DELETED' : 'DEAL_HISTORY_ARCHIVED';
-    
+
     await logPipelineAudit({
       organizationId: session.user.organizationId,
       userId: session.user.id,

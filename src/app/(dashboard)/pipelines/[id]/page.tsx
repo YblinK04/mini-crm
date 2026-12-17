@@ -5,6 +5,7 @@ import { auth } from '@/lib/auth';
 import { pipelineService } from '@/services/pipeline.service';
 import { Button } from '@/components/ui/button';
 import KanbanBoard from '@/components/kanban/kanban-board';
+import { PipelineNotFoundError } from '@/lib/errors';
 import type { Metadata } from 'next';
 import type { SerializedPipelineDataDTO } from '@/components/kanban/types/types';
 
@@ -18,7 +19,10 @@ export async function generateMetadata({
   
   if (session?.user?.organizationId) {
     try {
-      const pipelineData = await pipelineService.getPipelineData(pipelineId, session.user.organizationId);
+      const pipelineData = await pipelineService.getPipelineData(
+        pipelineId,
+        session.user.organizationId,
+      );
       if (pipelineData) {
         return { title: `Воронка: ${pipelineData.name}` };
       }
@@ -67,65 +71,71 @@ export default async function PipelinesPage({
       notFound();
     }
 
-  const serializedPipeline: SerializedPipelineDataDTO = {
-  id: pipelineData.id,
-  name: pipelineData.name,
-  organizationId: pipelineData.organizationId,
-  isInbox: pipelineData.isInbox,
-  createdAt: pipelineData.createdAt.toISOString(),
-  updatedAt: pipelineData.updatedAt.toISOString(),
-  stages: pipelineData.stages.map((stage, index, arr) => ({
-    id: stage.id,
-    name: stage.name,
-    color: stage.color ?? '#3b82f6',  
-    isInbox: stage.isInbox,
-    order: stage.order,
-    isFinal: index === arr.length - 1,
-    pipelineId: stage.pipelineId,
-    totalBudget: stage.totalBudget,
-    autoTaskTitle: stage.autoTaskTitle,
-    autoTaskDays: stage.autoTaskDays,
-    createdAt: stage.createdAt.toISOString(),
-    updatedAt: stage.updatedAt.toISOString(),
-    deals: stage.deals.map((deal) => ({
-      id: deal.id,
-      title: deal.title,
-      description: deal.description,
-      budget: deal.budget,
-      priority: deal.priority as string,
-      order: deal.order,
-      closeDate: deal.closeDate ? deal.closeDate.toISOString() : null,
-      pipelineId: deal.pipelineId,
-      stageId: deal.stageId,
-      stageEnteredAt: deal.stageEnteredAt ? deal.stageEnteredAt.toISOString() : new Date().toISOString(),
-      assigneeId: deal.assigneeId,
-      companyId: deal.companyId,
-      channel: deal.channel,
-      organizationId: deal.organizationId,
-      chatClosedAt: deal.chatClosedAt ? deal.chatClosedAt.toISOString() : null,
-      customFields: deal.customFields as Record<string, string>,
-      createdAt: deal.createdAt.toISOString(),
-      updatedAt: deal.updatedAt.toISOString(),
-      company: deal.company ? { name: deal.company.name } : null,
-      assignee: deal.assignee
-        ? {
-            id: deal.assignee.id,
-            name: deal.assignee.name,
-            email: deal.assignee.email,
-            image: deal.assignee.image,
-          }
-        : null,
-      contacts: deal.contacts.map((c) => ({
-        id: c.id,
-        firstName: c.firstName,
-        phone: c.phone,
-        blockedAt: c.blockedAt
-          ? (typeof c.blockedAt === 'string' ? c.blockedAt : c.blockedAt.toISOString())
-          : null,
+    const serializedPipeline: SerializedPipelineDataDTO = {
+      id: pipelineData.id,
+      name: pipelineData.name,
+      organizationId: pipelineData.organizationId,
+      isInbox: pipelineData.isInbox,
+      createdAt: pipelineData.createdAt.toISOString(),
+      updatedAt: pipelineData.updatedAt.toISOString(),
+      stages: pipelineData.stages.map((stage, index, arr) => ({
+        id: stage.id,
+        name: stage.name,
+        color: stage.color ?? '#3b82f6',
+        isInbox: stage.isInbox,
+        order: stage.order,
+        isFinal: index === arr.length - 1,
+        pipelineId: stage.pipelineId,
+        totalBudget: stage.totalBudget,
+        autoTaskTitle: stage.autoTaskTitle,
+        autoTaskDays: stage.autoTaskDays,
+        createdAt: stage.createdAt.toISOString(),
+        updatedAt: stage.updatedAt.toISOString(),
+        deals: stage.deals.map((deal) => ({
+          id: deal.id,
+          title: deal.title,
+          description: deal.description,
+          budget: deal.budget,
+          priority: deal.priority as string,
+          order: deal.order,
+          closeDate: deal.closeDate ? deal.closeDate.toISOString() : null,
+          pipelineId: deal.pipelineId,
+          stageId: deal.stageId,
+          stageEnteredAt: deal.stageEnteredAt
+            ? deal.stageEnteredAt.toISOString()
+            : new Date().toISOString(),
+          assigneeId: deal.assigneeId,
+          companyId: deal.companyId,
+          channel: deal.channel,
+          organizationId: deal.organizationId,
+          chatClosedAt: deal.chatClosedAt
+            ? deal.chatClosedAt.toISOString()
+            : null,
+          customFields: deal.customFields as Record<string, string>,
+          createdAt: deal.createdAt.toISOString(),
+          updatedAt: deal.updatedAt.toISOString(),
+          company: deal.company ? { name: deal.company.name } : null,
+          assignee: deal.assignee
+            ? {
+                id: deal.assignee.id,
+                name: deal.assignee.name,
+                email: deal.assignee.email,
+                image: deal.assignee.image,
+              }
+            : null,
+          contacts: deal.contacts.map((c) => ({
+            id: c.id,
+            firstName: c.firstName,
+            phone: c.phone,
+            blockedAt: c.blockedAt
+              ? typeof c.blockedAt === 'string'
+                ? c.blockedAt
+                : c.blockedAt.toISOString()
+              : null,
+          })),
+        })),
       })),
-    })),
-  })),
-};
+    };
 
     return (
       <div className="h-full flex flex-col space-y-4 overflow-hidden animate-in fade-in duration-200">
@@ -159,17 +169,23 @@ export default async function PipelinesPage({
 
         <div className="flex-1 min-h-0 relative px-4 md:px-6 pb-4">
           <KanbanBoard
-            initialData={serializedPipeline} 
+            initialData={serializedPipeline}
             initialOpenDealId={openDeal}
           />
         </div>
       </div>
     );
   } catch (error) {
+    if (error instanceof PipelineNotFoundError) {
+      console.info(`[CRM_PIPELINE_REDIRECT] Воронка ${pipelineId} не найдена, редирект на дашборд`);
+      redirect('/dashboard');
+    }
+
     console.error(
       `[CRM_PIPELINES_ROUTE_CRITICAL_ERROR] Ошибка загрузки воронки ${pipelineId}:`,
       error,
     );
+
     notFound();
   }
 }

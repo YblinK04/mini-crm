@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     startDate = new Date(now.setHours(0, 0, 0, 0));
   } else if (period === 'week') {
     const dayOfWeek = now.getDay();
-    const diff = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1); // Понедельник
+    const diff = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1); 
     startDate = new Date(now.setDate(diff));
     startDate.setHours(0, 0, 0, 0);
   } else if (period === 'month') {

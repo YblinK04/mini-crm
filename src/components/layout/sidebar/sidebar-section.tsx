@@ -5,7 +5,6 @@ import { Trash2 } from 'lucide-react';
 import { Pipeline } from '@prisma/client';
 
 interface SidebarSectionProps {
- 
   title?: string;
   pipelines: (Omit<Pipeline, 'createdAt' | 'updatedAt'> & {
     createdAt: string;
@@ -13,7 +12,7 @@ interface SidebarSectionProps {
   })[];
   collapsed: boolean;
   isActive: (id: string) => boolean;
-  onDelete: (id: string, name: string) => void;
+  onDelete: (id: string, name: string) => void; 
 }
 
 export function SidebarSection({
@@ -21,7 +20,7 @@ export function SidebarSection({
   pipelines,
   collapsed,
   isActive,
-  onDelete,
+  onDelete, 
 }: SidebarSectionProps) {
   if (pipelines.length === 0) return null;
 

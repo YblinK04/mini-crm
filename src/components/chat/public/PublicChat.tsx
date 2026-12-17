@@ -38,6 +38,7 @@ export function PublicChat({ token }: PublicChatProps) {
   const groups = useMemo(() => groupByDay(messages), [messages]);
 
   const handleSend = async (content: string): Promise<unknown> => {
+    if (send.isPending) return null;
     if (!isActive) return null;
     const trimmed = content.trim();
     if (!trimmed) return null;
@@ -113,7 +114,7 @@ export function PublicChat({ token }: PublicChatProps) {
       <ChatHeader 
         organizationName={activeData.organization.name}
         companyLogo={activeData.organization.companyLogo} 
-        />
+      />
 
       <div
         ref={scrollRef}
@@ -142,11 +143,13 @@ export function PublicChat({ token }: PublicChatProps) {
         )}
       </div>
 
-      <ChatComposer onSend={handleSend} />
+      <ChatComposer 
+        onSend={handleSend}
+        isPending={send.isPending}
+      />
     </div>
   );
 }
-
 
 function StatusScreen({
   icon,

@@ -3,11 +3,11 @@ import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getSettings, invalidateSettings } from '@/lib/settings';
-import { requireOwnerOrAdmin } from '@/lib/auth-helpers';
+import { requireAuth, requireOwnerOrAdmin } from '@/lib/auth-helpers';
 
 export async function GET(): Promise<Response> {
   const session = await auth();
-  const denied = requireOwnerOrAdmin(session);
+  const denied = requireAuth(session);
   if (denied) return denied;
 
   const settings = await getSettings();

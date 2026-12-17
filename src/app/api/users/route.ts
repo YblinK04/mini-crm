@@ -14,7 +14,7 @@ const CreateUserSchema = z.object({
     .max(72, 'Пароль слишком длинный')
     .regex(/[a-zA-Z]/, 'Пароль должен содержать латинские буквы')
     .regex(/\d/, 'Пароль должен содержать хотя бы одну цифру'),
-  role: z.enum(['MANAGER', 'ADMIN']),
+  role: z.enum(['MANAGER', 'ADMIN', 'VIEWER']),
 });
 
 export async function GET(): Promise<Response> {

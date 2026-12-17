@@ -200,165 +200,209 @@ export class DealService {
   }
 
   async move(
-    data: {
-      dealId: string;
-      newStageId: string;
-      newOrder: number;
-      pipelineId: string;
+  data: {
+    dealId: string;
+    newStageId: string;
+    newOrder: number;
+    pipelineId: string;
+  },
+  organizationId: string,
+  userId: string,
+): Promise<Deal> {
+  const deal = await this.prisma.deal.findFirst({
+    where: {
+      id: data.dealId,
+      organizationId,
     },
-    organizationId: string,
-    userId: string,
-  ): Promise<Deal> {
-    const deal = await this.prisma.deal.findFirst({
-      where: {
-        id: data.dealId,
-        organizationId,
-      },
-      include: { stage: true },
-    });
+    include: { stage: true },
+  });
 
-    if (!deal) {
-      throw new Error(
-        'Указанная сделка не найдена в системе или доступ к ней ограничен',
-      );
-    }
+  if (!deal) {
+    throw new Error(
+      'Указанная сделка не найдена в системе или доступ к ней ограничен',
+    );
+  }
 
-    await this.validatePipelineAccess(data.pipelineId, organizationId);
+  await this.validatePipelineAccess(data.pipelineId, organizationId);
 
-    const targetStage = await this.prisma.stage.findFirst({
-      where: {
-        id: data.newStageId,
-        pipelineId: data.pipelineId,
-      },
-    });
+  const targetStage = await this.prisma.stage.findFirst({
+    where: {
+      id: data.newStageId,
+      pipelineId: data.pipelineId,
+    },
+  });
 
-    if (!targetStage) {
-      throw new Error('Целевой этап не найден в указанной воронке продаж');
-    }
+  if (!targetStage) {
+    throw new Error('Целевой этап не найден в указанной воронке продаж');
+  }
 
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const oldStageId = deal.stageId;
-      const newStageId = data.newStageId;
-      const oldOrder = deal.order;
-      const newOrder = data.newOrder;
+  const maxRetries = 3;
+  let lastError: unknown;
 
-      if (oldStageId === newStageId) {
-        if (oldOrder !== newOrder) {
-          if (newOrder > oldOrder) {
-            await tx.deal.updateMany({
-              where: {
-                stageId: oldStageId,
-                pipelineId: data.pipelineId,
-                organizationId,
-                order: { gt: oldOrder, lte: newOrder },
-              },
-              data: { order: { decrement: 1 } },
-            });
-          } else {
-            await tx.deal.updateMany({
-              where: {
-                stageId: oldStageId,
-                pipelineId: data.pipelineId,
-                organizationId,
-                order: { gte: newOrder, lt: oldOrder },
-              },
-              data: { order: { increment: 1 } },
-            });
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const oldStageId = deal.stageId;
+        const newStageId = data.newStageId;
+        const oldOrder = deal.order;
+        const newOrder = data.newOrder;
+
+        if (oldStageId === newStageId) {
+          if (oldOrder !== newOrder) {
+            if (newOrder > oldOrder) {
+              await tx.deal.updateMany({
+                where: {
+                  stageId: oldStageId,
+                  pipelineId: data.pipelineId,
+                  organizationId,
+                  order: { gt: oldOrder, lte: newOrder },
+                },
+                data: { order: { decrement: 1 } },
+              });
+            } else {
+              await tx.deal.updateMany({
+                where: {
+                  stageId: oldStageId,
+                  pipelineId: data.pipelineId,
+                  organizationId,
+                  order: { gte: newOrder, lt: oldOrder },
+                },
+                data: { order: { increment: 1 } },
+              });
+            }
           }
-        }
-      } else {
-        await tx.deal.updateMany({
-          where: {
-            stageId: oldStageId,
-            pipelineId: deal.pipelineId,
-            organizationId,
-            order: { gt: oldOrder },
-          },
-          data: { order: { decrement: 1 } },
-        });
-
-        await tx.deal.updateMany({
-          where: {
-            stageId: newStageId,
-            pipelineId: data.pipelineId,
-            organizationId,
-            order: { gte: newOrder },
-          },
-          data: { order: { increment: 1 } },
-        });
-
-        await tx.activityLog.create({
-          data: {
-            dealId: deal.id,
-            userId,
-            type: 'STAGE_CHANGED',
-            content: `Этап: «${deal.stage?.name ?? 'Неизвестно'}» → «${targetStage.name}»`,
-            metadata: {
-              field: 'stage',
-              fromId: deal.stageId,
-              fromName: deal.stage?.name ?? 'Неизвестно',
-              toId: targetStage.id,
-              toName: targetStage.name,
+        } else {
+          await tx.deal.updateMany({
+            where: {
+              stageId: oldStageId,
+              pipelineId: deal.pipelineId,
+              organizationId,
+              order: { gt: oldOrder },
             },
+            data: { order: { decrement: 1 } },
+          });
+
+          await tx.deal.updateMany({
+            where: {
+              stageId: newStageId,
+              pipelineId: data.pipelineId,
+              organizationId,
+              order: { gte: newOrder },
+            },
+            data: { order: { increment: 1 } },
+          });
+
+          await tx.activityLog.create({
+            data: {
+              dealId: deal.id,
+              userId,
+              type: 'STAGE_CHANGED',
+              content: `Этап: «${deal.stage?.name ?? 'Неизвестно'}» → «${targetStage.name}»`,
+              metadata: {
+                field: 'stage',
+                fromId: deal.stageId,
+                fromName: deal.stage?.name ?? 'Неизвестно',
+                toId: targetStage.id,
+                toName: targetStage.name,
+              },
+            },
+          });
+        }
+
+        return tx.deal.update({
+          where: {
+            id: data.dealId,
+            organizationId,
           },
+          data: {
+            stageId: newStageId,
+            order: newOrder,
+            pipelineId: data.pipelineId,
+            ...(oldStageId !== newStageId && { stageEnteredAt: new Date() }),
+          },
+        });
+      });
+
+      if (!updated) {
+        throw new Error('Не удалось обновить сделку');
+      }
+
+      if (deal.stageId !== data.newStageId) {
+        await this.emitStageChanged({
+          deal: updated,
+          oldStageId: deal.stageId,
+          newStageId: updated.stageId,
+          newStage: targetStage,
+          organizationId,
+          userId,
         });
       }
 
-      return tx.deal.update({
-        where: {
-          id: data.dealId,
-          organizationId,
-        },
-        data: {
-          stageId: newStageId,
-          order: newOrder,
-          pipelineId: data.pipelineId,
-          ...(oldStageId !== newStageId && { stageEnteredAt: new Date() }),
-        },
-      });
-    });
+      return updated;
+    } catch (error) {
+      lastError = error;
 
-    if (!updated) {
-      throw new Error('Не удалось обновить сделку');
+      const isPrismaDeadlock =
+        error instanceof Error &&
+        'code' in error &&
+        (error as { code: string }).code === 'P2034';
+
+      if (isPrismaDeadlock && attempt < maxRetries) {
+        const delay = Math.pow(2, attempt) * 100;
+        console.warn(
+          `[DEADLOCK_RETRY] Deal move attempt ${attempt}/${maxRetries}, waiting ${delay}ms`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        continue;
+      }
+
+      throw error;
     }
-
-    if (deal.stageId !== data.newStageId) {
-      await this.emitStageChanged({
-        deal: updated,
-        oldStageId: deal.stageId,
-        newStageId: updated.stageId,
-        newStage: targetStage,
-        organizationId,
-        userId,
-      });
-    }
-
-    return updated;
   }
 
-  async delete(dealId: string, organizationId: string): Promise<Deal> {
-    const deal = await this.prisma.deal.findFirst({
-      where: { id: dealId, organizationId },
+  throw lastError as Error;
+}
+
+
+ async delete(dealId: string, organizationId: string): Promise<Deal> {
+  const deal = await this.prisma.deal.findFirst({
+    where: { id: dealId, organizationId },
+  });
+
+  if (!deal) {
+    throw new Error('Сделка не найдена в текущем филиале');
+  }
+
+  return await this.prisma.$transaction(async (tx) => {
+    await tx.deal.updateMany({
+      where: {
+        pipelineId: deal.pipelineId,
+        stageId: deal.stageId,
+        organizationId,
+        order: { gt: deal.order },
+      },
+      data: { order: { decrement: 1 } },
     });
 
-    if (!deal) {
-      throw new Error('Сделка не найдена в текущем филиале');
-    }
-
-    return await this.prisma.$transaction(async (tx) => {
-      await tx.deal.updateMany({
-        where: {
+    await tx.activityLog.create({
+      data: {
+        dealId: null, 
+        userId: organizationId, 
+        type: 'DEAL_DELETED',
+        content: `Сделка «${deal.title}» удалена`,
+        metadata: {
+          dealId: deal.id,
+          dealTitle: deal.title,
           pipelineId: deal.pipelineId,
           stageId: deal.stageId,
-          organizationId,
-          order: { gt: deal.order },
+          budget: deal.budget,
         },
-        data: { order: { decrement: 1 } },
-      });
-
-      return await tx.deal.delete({ where: { id: dealId } });
+      },
     });
-  }
+
+    return await tx.deal.delete({ where: { id: dealId } });
+  });
+}
 
   async getDealHistory(dealId: string, organizationId: string) {
     const deal = await this.prisma.deal.findFirst({

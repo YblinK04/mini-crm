@@ -303,6 +303,9 @@ export const DELETE = auth(async (req, ctx) => {
       select: {
         id: true,
         title: true,
+        stageId: true,        
+        pipelineId: true,     
+        budget: true,         
         contacts: { select: { id: true } },
       },
     });
@@ -330,6 +333,29 @@ export const DELETE = auth(async (req, ctx) => {
     });
 
     try {
+      await prisma.auditLog.create({
+        data: {
+          organizationId,
+          pipelineId: existingDeal.pipelineId,  
+          userId,
+          action: 'DEAL_DELETED',
+          metadata: {
+            dealId: existingDeal.id,
+            dealTitle: existingDeal.title,
+            stageId: existingDeal.stageId,
+            budget: existingDeal.budget,
+            blocked: shouldBlock,
+            blockedContactIds: shouldBlock
+              ? existingDeal.contacts.map((c) => c.id)
+              : [],
+          },
+        },
+      });
+    } catch (auditError) {
+      console.error('[CRM_API_DEAL_DELETE_AUDIT_FAILED]', auditError);
+    }
+
+    try {
       const admins = await prisma.user.findMany({
         where: {
           organizationId,
@@ -354,26 +380,10 @@ export const DELETE = auth(async (req, ctx) => {
       console.error('[CRM_API_DEAL_DELETE_NOTIFY_FAILED]', notifyError);
     }
 
-    if (shouldBlock) {
-      try {
-        await prisma.auditLog.create({
-          data: {
-            organizationId,
-            userId,
-            action: 'DELETE_DEAL_WITH_BLOCK',
-            metadata: {
-              dealId,
-              dealTitle: existingDeal.title,
-              contactIds: existingDeal.contacts.map((c) => c.id),
-            },
-          },
-        });
-      } catch (auditError) {
-        console.error('[CRM_API_DEAL_DELETE_AUDIT_FAILED]', auditError);
-      }
-    }
-
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ 
+      success: true,
+      pipelineId: existingDeal.pipelineId,
+    });
   } catch (error: unknown) {
     console.error(`[CRM_API_DEAL_DELETE_CRITICAL_FAILED]`, error);
     if (isPrismaNotFound(error)) {

@@ -10,7 +10,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { ClearHistoryDialog } from '@/components/shared/ClearHistoryDialog';
-import { ActivityItem } from './activity-item'; 
+import { ActivityItem } from './activity-item';
 import { toast } from 'sonner';
 
 interface ActivityEvent {
@@ -35,6 +35,7 @@ const PIPELINE_ACTIONS: Record<string, { label: string; icon: any; color: string
   STAGE_CREATED: { label: 'Создан этап', icon: Plus, color: 'bg-emerald-500/10 text-emerald-600' },
   STAGE_UPDATED: { label: 'Изменён этап', icon: Pencil, color: 'bg-amber-500/10 text-amber-600' },
   STAGE_DELETED: { label: 'Удалён этап', icon: Trash2, color: 'bg-red-500/10 text-red-600' },
+  DEAL_DELETED: { label: 'Удалена сделка', icon: Trash2, color: 'bg-red-500/10 text-red-600' }, 
 };
 
 const DEAL_ACTIONS: Record<string, { icon: any; color: string }> = {
@@ -65,6 +66,16 @@ function renderPipelineEvent(evt: ActivityEvent) {
       }
       return `Изменён этап «${meta.toName ?? meta.fromName ?? '—'}»`;
     case 'STAGE_DELETED': return `Удалён этап «${meta.name ?? '—'}»`;
+    
+    // ✅ НОВЫЙ CASE для DEAL_DELETED
+    case 'DEAL_DELETED': {
+      const parts = [`Удалена сделка «${meta.dealTitle ?? '—'}»`];
+      if (meta.blocked) {
+        parts.push(`(контакт${meta.blockedContactIds?.length > 1 ? 'ы' : ''} заблокирован${meta.blockedContactIds?.length > 1 ? 'ы' : ''})`);
+      }
+      return parts.join(' ');
+    }
+    
     default: return evt.action;
   }
 }
@@ -114,7 +125,6 @@ export function PipelineActivityView({ pipelineId }: { pipelineId: string }) {
   return (
     <>
       <Tabs defaultValue="pipeline" className="w-full space-y-4">
-        
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <TabsList className="grid w-[400px] max-w-full grid-cols-2">
             <TabsTrigger value="pipeline">
@@ -132,10 +142,10 @@ export function PipelineActivityView({ pipelineId }: { pipelineId: string }) {
                 <span className="hidden sm:inline">Экспорт</span>
               </a>
             </Button>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              className="gap-2 text-destructive hover:text-destructive hover:bg-destructive/10" 
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 text-destructive hover:text-destructive hover:bg-destructive/10"
               onClick={() => setClearOpen(true)}
             >
               <Trash2 className="h-4 w-4" />
@@ -153,7 +163,7 @@ export function PipelineActivityView({ pipelineId }: { pipelineId: string }) {
             pipelineEvents.map((evt) => {
               const config = PIPELINE_ACTIONS[evt.action] ?? PIPELINE_ACTIONS.STAGE_UPDATED;
               const userName = evt.user?.name || evt.user?.email || 'Система';
-              
+
               return (
                 <ActivityItem
                   key={evt.id}
@@ -182,6 +192,10 @@ export function PipelineActivityView({ pipelineId }: { pipelineId: string }) {
               const config = DEAL_ACTIONS[eventType] ?? DEAL_ACTIONS.NOTE_ADDED;
               const userName = evt.user?.name || evt.user?.email || 'Пользователь';
 
+              const title = evt.deal
+                ? `Сделка: «${evt.deal.title}»`
+                : 'Сделка удалена';
+
               return (
                 <ActivityItem
                   key={evt.id}
@@ -191,7 +205,8 @@ export function PipelineActivityView({ pipelineId }: { pipelineId: string }) {
                   createdAt={evt.createdAt}
                   icon={config.icon}
                   iconColor={config.color}
-                  title={evt.deal ? `Сделка: «${evt.deal.title}»` : undefined}
+                  title={title}
+                  isDealDeleted={!evt.deal}
                 >
                   {evt.content || 'Действие выполнено'}
                 </ActivityItem>
@@ -201,10 +216,10 @@ export function PipelineActivityView({ pipelineId }: { pipelineId: string }) {
         </TabsContent>
       </Tabs>
 
-      <ClearHistoryDialog 
-        open={clearOpen} 
-        onOpenChange={setClearOpen} 
-        onConfirm={handleClear} 
+      <ClearHistoryDialog
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+        onConfirm={handleClear}
       />
     </>
   );

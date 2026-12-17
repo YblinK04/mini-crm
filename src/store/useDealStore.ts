@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { PipelineDataDTO } from '@/services/pipeline.service';
-
+ 
 export type KanbanDeal = PipelineDataDTO['stages'][number]['deals'][number];
 export type KanbanStage = PipelineDataDTO['stages'][number];
 
@@ -262,19 +262,78 @@ export const useDealStore = create<DealStoreState>()(
                   deals: s.deals.map((d) => ({ ...d })),
                 }));
 
-            const updatedStages = state.stages.map((s) => {
-              const hasDeal = s.deals.some(
-                (d: KanbanDeal) => d.id === dealId,
+            if (updatedFields.stageId) {
+              const updatedStages = state.stages.map((s) => ({
+                ...s,
+                deals: s.deals.map((d) => ({ ...d })),
+              }));
+
+              let dealToMove: KanbanDeal | null = null;
+              let fromStageId: string | null = null;
+
+              for (const stage of updatedStages) {
+                const dealIndex = stage.deals.findIndex((d) => d.id === dealId);
+                if (dealIndex !== -1) {
+                  dealToMove = stage.deals[dealIndex];
+                  fromStageId = stage.id;
+                  stage.deals.splice(dealIndex, 1);
+                  break;
+                }
+              }
+
+              if (!dealToMove || !fromStageId) {
+                return { stages: updatedStages, backupStages: currentBackup };
+              }
+
+              const updatedDeal: KanbanDeal = {
+                ...dealToMove,
+                ...updatedFields,
+              };
+
+              const toStage = updatedStages.find(
+                (s) => s.id === updatedFields.stageId,
               );
+              if (toStage) {
+                const order = updatedFields.order ?? toStage.deals.length;
+                toStage.deals.splice(order, 0, updatedDeal);
+
+                toStage.deals = toStage.deals.map((d, idx) => ({
+                  ...d,
+                  order: idx,
+                }));
+
+                toStage.totalBudget = toStage.deals.reduce(
+                  (sum, d) => sum + d.budget,
+                  0,
+                );
+              }
+
+              const fromStage = updatedStages.find((s) => s.id === fromStageId);
+              if (fromStage) {
+                fromStage.deals = fromStage.deals.map((d, idx) => ({
+                  ...d,
+                  order: idx,
+                }));
+                fromStage.totalBudget = fromStage.deals.reduce(
+                  (sum, d) => sum + d.budget,
+                  0,
+                );
+              }
+
+              return { stages: updatedStages, backupStages: currentBackup };
+            }
+
+            const updatedStages = state.stages.map((s) => {
+              const hasDeal = s.deals.some((d) => d.id === dealId);
               if (!hasDeal) return s;
 
-              const newDeals = s.deals.map((d: KanbanDeal) => {
+              const newDeals = s.deals.map((d) => {
                 if (d.id !== dealId) return d;
                 return { ...d, ...updatedFields };
               });
 
               const newTotalBudget = newDeals.reduce(
-                (sum: number, d: KanbanDeal) => sum + d.budget,
+                (sum, d) => sum + d.budget,
                 0,
               );
 

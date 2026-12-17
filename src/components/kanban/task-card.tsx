@@ -8,7 +8,8 @@ import { type Deal } from '@/store/forms/useEditDealForm';
 import { EditDealDialog } from './edit-deal-dialog';
 import { DealActivityDialog } from './DealActivityDialog'; 
 import { useDealStore } from '@/store/useDealStore';
-import { Wallet, Building2, ExternalLink, ArrowRightLeft, Clock, History } from 'lucide-react'; 
+import { useDealMutations } from '@/store/mutations/useDealMutations';
+import { Wallet, Building2, ArrowRightLeft, Clock, History } from 'lucide-react'; 
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,8 +39,8 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const stages = useDealStore((state) => state.stages);
-  const moveDealOptimistic = useDealStore((state) => state.moveDealOptimistic);
-  const rollbackOptimisticAction = useDealStore((state) => state.rollbackOptimisticAction);
+  
+  const { updateDeal } = useDealMutations(deal.pipelineId);
 
   const {
     setNodeRef,
@@ -66,41 +67,14 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
   };
 
   const handleMoveDeal = useCallback(
-    async (targetStageId: string) => {
-      const currentStage = stages.find((s) =>
-        s.deals.some((d) => d.id === deal.id),
-      );
-
-      if (!currentStage) {
-        console.error('[MOVE_DEAL] Сделка не найдена в сторе');
-        return;
-      }
-
-      moveDealOptimistic({
-        dealId: deal.id,
-        fromStageId: currentStage.id,
-        toStageId: targetStageId,
-        newOrder: 0,
+    (targetStageId: string) => {
+      updateDeal.mutate({
+        id: deal.id,
+        stageId: targetStageId,
+        order: 0,
       });
-
-      try {
-        const res = await fetch(`/api/deals/${deal.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ stageId: targetStageId, order: 0 }),
-        });
-
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          console.error('[MOVE_DEAL_ERROR]', res.status, errData);
-          rollbackOptimisticAction();
-        }
-      } catch (error) {
-        console.error('[MOVE_DEAL_FETCH_ERROR]', error);
-        rollbackOptimisticAction();
-      }
     },
-    [deal.id, stages, moveDealOptimistic, rollbackOptimisticAction],
+    [deal.id, updateDeal],
   );
 
   const showStuckBadge = isStuck && !isDragging;
@@ -120,15 +94,16 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
           !isDragging && isStuck && 'border-destructive/60 ring-1 ring-destructive/30 shadow-sm shadow-destructive/10',
         )}
       >
+        {/* ✅ ИСПРАВЛЕНО: Одна чистая кнопка с правильными классами видимости для мобилок и десктопа */}
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); setHistoryOpen(true); }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute top-3 right-10 z-10 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+          className="absolute top-3 right-10 z-10 p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-opacity opacity-100 md:opacity-0 md:group-hover:opacity-100"
           aria-label="История сделки"
           title="История изменений"
         >
-          <History className="h-3.5 w-3.5" aria-hidden="true" />
+          <History className="w-4 h-4" aria-hidden="true" />
         </button>
 
         {availableStages.length > 0 && (
@@ -170,7 +145,6 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
         )}
 
         <div className="pr-14">
-          
           {showStuckBadge && (
             <div className="inline-flex items-center gap-1 bg-destructive/10 text-destructive px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider border border-destructive/20 mb-1.5">
               <Clock className="w-2.5 h-2.5" />

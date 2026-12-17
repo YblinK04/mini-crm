@@ -6,7 +6,7 @@ import { AlertTriangle, ArrowRight, Clock, RefreshCw } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { STUCK_THRESHOLD_DAYS } from '@/lib/stuck-deals';
-
+ 
 const MAX_VISIBLE_DEALS = 5;
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const STALE_TIME_MS = 3 * 60 * 1000;
@@ -45,7 +45,6 @@ export function StuckDealsWidget() {
     staleTime: STALE_TIME_MS,
   });
 
-  // При загрузке показываем лоадер
   if (isLoading) {
     return (
       <Card className="border-amber-500/20 bg-amber-500/5">
@@ -59,7 +58,6 @@ export function StuckDealsWidget() {
     );
   }
 
-  // При ошибке показываем сообщение
   if (isError) {
     console.error('[StuckDealsWidget] Error:', error);
     return (
@@ -85,7 +83,6 @@ export function StuckDealsWidget() {
     );
   }
 
-  // Если данных нет — показываем пустое состояние
   if (!data || data.count === 0) {
     console.log('[StuckDealsWidget] No stuck deals found');
     return (

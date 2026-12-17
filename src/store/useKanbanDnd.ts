@@ -96,6 +96,7 @@ export function useKanbanDnd(pipelineId: string) {
         }
 
         const dealId = active.id as string;
+        const toStageId = (over.data.current?.stageId || over.id) as string;
 
         let movedStageId: string | null = null;
         let movedOrder: number | null = null;

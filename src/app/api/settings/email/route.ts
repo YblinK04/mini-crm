@@ -7,12 +7,12 @@ import {
   UpdateEmailSettingsSchema,
 } from '@/lib/schemas';
 import { testSmtpConnection, sendEmail } from '@/services/email.service';
-import { requireOwnerOrAdmin } from '@/lib/auth-helpers';
+import { requireAuth } from '@/lib/auth-helpers';
 
 
 export async function GET(): Promise<Response> {
   const session = await auth();
-    const denied = requireOwnerOrAdmin(session);
+    const denied = requireAuth(session);
     if (denied) return denied;
 
   const settings = await getSettings();

@@ -12,9 +12,7 @@ function isPublicPath(pathname: string): boolean {
   if (pathname.startsWith('/api/public')) return true;   
   if (pathname.startsWith('/api/webhooks')) return true; 
   if (pathname === '/api/health') return true;
-  if (pathname.startsWith('/f/')) return true;      
   if (pathname.startsWith('/lead/')) return true;   
-  if (pathname.startsWith('/chat/')) return true;             
 
   return false;
 }
@@ -23,11 +21,11 @@ export default auth((req) => {
   const { nextUrl } = req;
   const isLoggedIn = !!req.auth;
   const pathname = nextUrl.pathname;
+  const method = req.method; 
 
   const isApiAuthRoute = pathname.startsWith('/api/auth');
   const isPublic = isPublicPath(pathname);
-  const isAuthRoute =
-    pathname.startsWith('/login') || pathname.startsWith('/register');
+  const isAuthRoute = pathname.startsWith('/login') || pathname.startsWith('/register');
 
   if (isApiAuthRoute) return NextResponse.next();
 
@@ -44,6 +42,19 @@ export default auth((req) => {
     const loginUrl = new URL('/login', nextUrl);
     loginUrl.searchParams.set('callbackUrl', pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  if (isLoggedIn && req.auth?.user?.role === 'VIEWER') {
+    const isWriteMethod = ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method);
+    const isAuthEndpoint = pathname.startsWith('/api/auth');
+    const isNotificationRead = pathname === '/api/notifications/read'; // опционально
+
+    if (isWriteMethod && !isAuthEndpoint && !isNotificationRead) {
+      return NextResponse.json(
+        { error: 'Демо-режим: только чтение' },
+        { status: 403 },
+      );
+    }
   }
 
   return NextResponse.next();

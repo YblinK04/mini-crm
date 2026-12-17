@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { EditStageDialog } from './EditStageDialog';
+import { StageDeleteConfirmDialog } from './ui/StageDeleteConfirmDialog';
 import { isStuckByDate } from '@/lib/stuck-deals';
 
 const DEFAULT_STAGE_COLOR = '#3b82f6';
@@ -38,6 +39,7 @@ interface KanbanColumnProps {
 export function KanbanColumn({ stage, isLastStage = false }: KanbanColumnProps) {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditStageOpen, setIsEditStageOpen] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
 
   const { deleteStage } = useStageMutations(stage.pipelineId);
 
@@ -49,14 +51,20 @@ export function KanbanColumn({ stage, isLastStage = false }: KanbanColumnProps) 
   const displayTotalBudget = (stage.totalBudget || 0) / 100;
   const dealIds = stage.deals?.map((d) => d.id) ?? [];
 
-  const handleDeleteStage = () => {
+  const handleDeleteRequest = () => {
     if (stage.deals && stage.deals.length > 0) {
-      toast.error('Категорически запрещено удалять колонку, в которой есть активные сделки!');
+      toast.error(
+        `Нельзя удалить этап «${stage.name}»: в нём находится ${stage.deals.length} ${declineDeals(stage.deals.length)}. Сначала переместите сделки.`,
+      );
       return;
     }
-    if (window.confirm(`Вы уверены, что хотите навсегда удалить этап "${stage.name}"?`)) {
-      deleteStage.mutate(stage.id);
-    }
+    setIsDeleteConfirmOpen(true);
+  };
+
+  const handleDeleteConfirm = () => {
+    deleteStage.mutate(stage.id, {
+      onSuccess: () => setIsDeleteConfirmOpen(false),
+    });
   };
 
   return (
@@ -78,6 +86,16 @@ export function KanbanColumn({ stage, isLastStage = false }: KanbanColumnProps) 
               <h3 className="text-sm font-bold text-foreground truncate">
                 {stage.name}
               </h3>
+              {stage.outcome === 'WON' && (
+                <span className="text-[9px] font-medium text-emerald-700 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                  успех
+                </span>
+              )}
+              {stage.outcome === 'LOST' && (
+                <span className="text-[9px] font-medium text-red-700 bg-red-500/10 px-1.5 py-0.5 rounded">
+                  отказ
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <span className="text-[10px] font-bold bg-muted-foreground/10 text-muted-foreground px-2 py-0.5 rounded-full mr-1">
@@ -105,7 +123,7 @@ export function KanbanColumn({ stage, isLastStage = false }: KanbanColumnProps) 
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    onClick={handleDeleteStage}
+                    onClick={handleDeleteRequest}
                     className="text-xs gap-2 cursor-pointer font-medium text-destructive focus:bg-destructive/10 focus:text-destructive"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -175,7 +193,26 @@ export function KanbanColumn({ stage, isLastStage = false }: KanbanColumnProps) 
         onOpenChange={setIsEditStageOpen}
         initialAutoTaskTitle={stage.autoTaskTitle}
         initialAutoTaskDays={stage.autoTaskDays}
+        initialOutcome={stage.outcome}
+      />
+
+      <StageDeleteConfirmDialog
+        open={isDeleteConfirmOpen}
+        onOpenChange={setIsDeleteConfirmOpen}
+        stageName={stage.name}
+        stageOutcome={stage.outcome}
+        isPending={deleteStage.isPending}
+        onConfirm={handleDeleteConfirm}
       />
     </>
   );
+}
+
+function declineDeals(count: number): string {
+  const lastTwo = count % 100;
+  const lastOne = count % 10;
+  if (lastTwo >= 11 && lastTwo <= 19) return 'сделок';
+  if (lastOne === 1) return 'сделка';
+  if (lastOne >= 2 && lastOne <= 4) return 'сделки';
+  return 'сделок';
 }

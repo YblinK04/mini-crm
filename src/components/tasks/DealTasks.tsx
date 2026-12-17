@@ -9,12 +9,12 @@ import {
 import { Plus, Loader2, AlertCircle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { useIsViewer } from '@/lib/hooks/use-is-viewer'; // ✅
 import { useDealTasks, type ToggleTarget } from './useTasks';
 import { TaskItem } from './TaskItem';
 import { TaskDeleteConfirmDialog } from './TaskDeleteConfiirmDialog';
 import { useDeferredDelete } from './useDefferedDelete';
 import {
-  DEFAULT_HOUR,
   dateFromInput,
   defaultDueDate,
   toDateInputValue,
@@ -26,6 +26,8 @@ interface DealTasksProps {
 }
 
 export function DealTasks({ dealId }: DealTasksProps) {
+  const isViewer = useIsViewer(); 
+
   const {
     data: tasks = [],
     isLoading,
@@ -41,6 +43,7 @@ export function DealTasks({ dealId }: DealTasksProps) {
   const [dueDate, setDueDate] = useState(() =>
     toDateInputValue(defaultDueDate()),
   );
+  const [dueTime, setDueTime] = useState('18:00');
   const [confirmTask, setConfirmTask] = useState<TaskJSON | null>(null);
 
   const { pendingIds, schedule, cancel } = useDeferredDelete((id) =>
@@ -48,11 +51,14 @@ export function DealTasks({ dealId }: DealTasksProps) {
   );
 
   const handleAdd = useCallback(async () => {
-    if (create.isPending) return; 
+    if (create.isPending) return;
+    if (isViewer) return; 
     const trimmed = title.trim();
     if (!trimmed) return;
 
-    const due = dateFromInput(dueDate, DEFAULT_HOUR);
+    const safeTime = dueTime || '18:00';
+    const due = new Date(`${dueDate}T${safeTime}:00`);
+
     try {
       await create.mutateAsync({
         title: trimmed,
@@ -63,7 +69,7 @@ export function DealTasks({ dealId }: DealTasksProps) {
       setAdding(false);
     } catch {
     }
-  }, [create, title, dueDate, dealId]);
+  }, [create, title, dueDate, dueTime, dealId, isViewer]);
 
   const handleKey = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
@@ -86,13 +92,20 @@ export function DealTasks({ dealId }: DealTasksProps) {
   }, [confirmTask, schedule]);
 
   const handleToggle = useCallback(
-    (task: ToggleTarget) => toggleComplete(task),
-    [toggleComplete],
+    (task: ToggleTarget) => {
+      if (isViewer) return; 
+      toggleComplete(task);
+    },
+    [toggleComplete, isViewer],
   );
 
-  const handleRequestDelete = useCallback((task: TaskJSON) => {
-    setConfirmTask(task);
-  }, []);
+  const handleRequestDelete = useCallback(
+    (task: TaskJSON) => {
+      if (isViewer) return; 
+      setConfirmTask(task);
+    },
+    [isViewer],
+  );
 
   const sorted = useMemo(() => {
     const now = Date.now();
@@ -110,7 +123,7 @@ export function DealTasks({ dealId }: DealTasksProps) {
         <span className="text-[10px] font-black uppercase text-muted-foreground/50 tracking-widest">
           Задачи {tasks.length > 0 && `(${tasks.length})`}
         </span>
-        {!adding && (
+        {!adding && !isViewer && (
           <Button
             type="button"
             variant="ghost"
@@ -125,10 +138,10 @@ export function DealTasks({ dealId }: DealTasksProps) {
         )}
       </div>
 
-      {adding && (
+      {adding && !isViewer && (
         <div
           onKeyDown={handleKey}
-          className="flex items-center gap-2 rounded-xl border border-muted-foreground/15 bg-muted/20 p-1.5"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-muted-foreground/15 bg-muted/20 p-1.5"
         >
           <Input
             autoFocus
@@ -137,8 +150,9 @@ export function DealTasks({ dealId }: DealTasksProps) {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             disabled={create.isPending}
-            className="h-9 flex-1 border-none bg-transparent text-sm shadow-none focus-visible:ring-0"
+            className="h-9 flex-1 min-w-[140px] border-none bg-transparent text-sm shadow-none focus-visible:ring-0"
           />
+
           <input
             type="date"
             value={dueDate}
@@ -148,6 +162,16 @@ export function DealTasks({ dealId }: DealTasksProps) {
             min={toDateInputValue(new Date())}
             className="h-9 rounded-md border border-muted-foreground/15 bg-background px-2 text-xs"
           />
+
+          <input
+            type="time"
+            value={dueTime}
+            onChange={(e) => setDueTime(e.target.value)}
+            disabled={create.isPending}
+            aria-label="Время"
+            className="h-9 rounded-md border border-muted-foreground/15 bg-background px-2 text-xs disabled:cursor-not-allowed"
+          />
+
           <Button
             type="button"
             size="icon"

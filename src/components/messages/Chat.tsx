@@ -121,7 +121,7 @@ export function Chat({
   };
 
   return (
-    <div className={cn('flex flex-col w-full gap-2', className ?? 'h-[300px]')}>
+    <div className={cn('flex flex-col w-full max-w-4xl mx-auto gap-2', className ?? 'h-[400px] md:h-[500px]')}>
       <div className="flex items-center justify-between gap-2 shrink-0">
         <span className="text-[10px] font-black uppercase text-muted-foreground/50 tracking-widest">
           Чат {messages.length > 0 && `(${messages.length})`}

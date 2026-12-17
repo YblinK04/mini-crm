@@ -7,7 +7,11 @@ datasource db {
   
 }
 
-
+enum StageOutcome {
+  NONE
+  WON
+  LOST
+}
 
 model Organization {
   id        String   @id @default(cuid())
@@ -67,6 +71,7 @@ enum Role {
   OWNER   // Владелец бизнеса (может всё, включая экспорт базы клиентов)
   ADMIN   // Администратор системы
   MANAGER // Менеджер по продажам (запрещен экспорт базы)
+  VIEWER
 }
 
 
@@ -79,6 +84,7 @@ model Pipeline {
   
   stages         Stage[]
   deals          Deal[]
+  activities     ActivityLog[]
   isInbox        Boolean      @default(false) @map("is_inbox") 
   createdAt      DateTime     @default(now()) @map("created_at")
   updatedAt      DateTime     @updatedAt @map("updated_at")
@@ -97,7 +103,7 @@ model Stage {
   pipeline       Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
   deals          Deal[]
   isFinal        Boolean      @default(false) @map("is_final") 
-
+  outcome        StageOutcome @default(NONE) @map("outcome")  
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
   
@@ -267,8 +273,8 @@ model Document {
   storageKey String   @map("storage_key") 
   size       Int      
   
-  dealId     String   @map("deal_id")
-  deal       Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  dealId     String?  @map("deal_id") 
+  deal       Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
   
   createdAt  DateTime @default(now()) @map("created_at")
   
@@ -278,9 +284,12 @@ model Document {
 
 model ActivityLog {
   id        String   @id @default(cuid())
-  dealId    String   @map("deal_id")
-  deal      Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  dealId    String?  @map("deal_id")
+  deal      Deal?     @relation(fields: [dealId], references: [id], onDelete: Cascade)
   
+  pipelineId String?   @map("pipeline_id")  
+  pipeline   Pipeline? @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
+
   userId    String   @map("author_id")
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   
@@ -292,7 +301,8 @@ model ActivityLog {
 
   @@map("activity_logs")
   @@index([dealId, createdAt]) // Индекс для быстрого вывода и сортировки таймлайна в карточке
-  @@index([dealId, type])  
+  @@index([dealId, type])
+   @@index([pipelineId, createdAt]) 
 }
 
 model Settings {

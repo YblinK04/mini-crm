@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { slugify } from '@/lib/slugify';
-import { requireOwnerOrAdmin } from '@/lib/auth-helpers';
+import { requireAuth, requireOwnerOrAdmin } from '@/lib/auth-helpers';
 
 const RESERVED_SLUGS = ['api', 'login', 'register', 'settings', 'dashboard', 'lead', 'chat', 'f'];
 
@@ -25,7 +25,7 @@ function isUniqueViolation(e: unknown): boolean {
 
 export async function GET() {
   const session = await auth();
-  const denied = requireOwnerOrAdmin(session);
+  const denied = requireAuth(session);
   if (denied) return denied;
 
   const organizationId = session?.user?.organizationId;

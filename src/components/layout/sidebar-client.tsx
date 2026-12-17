@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   Plus,
@@ -26,6 +26,7 @@ import { SidebarSection } from './sidebar/sidebar-section';
 import { SidebarNav } from './sidebar/sidebar-nav';
 import { deletePipelineAction } from '@/app/(dashboard)/pipelines/actions';
 import { CreatePipelineDialog } from '../projects/create-pipeline-dialog';
+import { PipelineDeleteDialog } from '../projects/PipelineDeleteDialog'; // ✅ Добавляем модалку
 
 const SIDEBAR_PIPELINES_LIMIT = 5;
 const COLLAPSED_KEY = 'sidebar:collapsed';
@@ -52,6 +53,14 @@ export function SidebarClient({
   const [collapsed, setCollapsed] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [pipelinesOpen, setPipelinesOpen] = useState(true);
+  
+  // ✅ Состояния для модалки удаления
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [selectedPipeline, setSelectedPipeline] = useState<{ id: string; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (localStorage.getItem(COLLAPSED_KEY) === '1') {
@@ -98,34 +107,48 @@ export function SidebarClient({
     });
   };
 
-  const handleDelete = useCallback(
-    async (id: string, name: string) => {
+  // ✅ 1. Функция только открывает модалку (вместо старого confirm)
+  const requestDelete = useCallback(
+    (id: string, name: string) => {
       if (userRole !== 'OWNER' && userRole !== 'ADMIN') {
         toast.error('У вас недостаточно прав для удаления воронки продаж');
         return;
       }
+      setSelectedPipeline({ id, name });
+      setDeleteDialogOpen(true);
+    },
+    [userRole]
+  );
 
-      if (
-        !confirm(
-          `Вы уверены, что хотите окончательно удалить воронку "${name}" со всеми этапами?`,
-        )
-      ) {
-        return;
-      }
-
+  // ✅ 2. Функция выполняет реальное удаление (вызывается из модалки)
+  const confirmDelete = useCallback(
+    async (id: string) => {
+      setIsDeleting(true);
       try {
         const result = await deletePipelineAction(id);
+        
         if (result.success) {
           toast.success('Воронка продаж успешно удалена');
+          setDeleteDialogOpen(false);
+          setSelectedPipeline(null);
+          
+          if (pathname === `/pipelines/${id}` || pathname.startsWith(`/pipelines/${id}/`)) {
+            window.location.href = '/dashboard';
+            return;
+          }
+          
+          await queryClient.invalidateQueries({ queryKey: ['pipelines'], exact: false });
         } else {
           toast.error(result.error || 'Не удалось удалить воронку');
         }
       } catch (e) {
         console.error('[sidebar] deletePipelineAction failed', e);
         toast.error('Не удалось удалить воронку');
+      } finally {
+        setIsDeleting(false);
       }
     },
-    [userRole],
+    [pathname, queryClient]
   );
 
   const isPipelineActive = (id: string) =>
@@ -146,10 +169,7 @@ export function SidebarClient({
         hideToggle={isMobile}
       />
 
-      <nav
-        aria-label="Основная навигация"
-        className="space-y-0.5 px-3 pt-4"
-      >
+      <nav aria-label="Основная навигация" className="space-y-0.5 px-3 pt-4">
         <SidebarNav
           href="/dashboard"
           icon={LayoutDashboard}
@@ -230,17 +250,14 @@ export function SidebarClient({
         )}
 
         {pipelinesOpen && (
-          <div
-            id={PIPELINES_SECTION_ID}
-            className="flex min-h-0 flex-1 flex-col"
-          >
+          <div id={PIPELINES_SECTION_ID} className="flex min-h-0 flex-1 flex-col">
             <ScrollArea className="min-h-0 flex-1">
               <div className="max-h-[260px]">
                 <SidebarSection
                   pipelines={visiblePipelines}
                   collapsed={isCurrentlyCollapsed}
                   isActive={isPipelineActive}
-                  onDelete={handleDelete}
+                  onDelete={requestDelete} 
                 />
               </div>
             </ScrollArea>
@@ -270,6 +287,18 @@ export function SidebarClient({
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
       />
+
+      {/* ✅ Модалка подтверждения удаления */}
+      {selectedPipeline && (
+        <PipelineDeleteDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          pipelineId={selectedPipeline.id}
+          pipelineName={selectedPipeline.name}
+          onDelete={confirmDelete}
+          isPending={isDeleting}
+        />
+      )}
     </aside>
   );
 }

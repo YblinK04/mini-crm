@@ -107,7 +107,7 @@ export class TaskService {
     }
   }
 
-  async getUpcoming(
+    async getUpcoming(
     organizationId: string,
     daysAhead = 1,
   ): Promise<{
@@ -117,14 +117,13 @@ export class TaskService {
   }> {
     const now = new Date();
 
-    const startOfToday = new Date(now);
-    startOfToday.setHours(0, 0, 0, 0);
+    const nowMs = now.getTime();
 
-    const endOfToday = new Date(startOfToday);
-    endOfToday.setDate(endOfToday.getDate() + 1);
+    const endOfToday = new Date(now);
+    endOfToday.setHours(23, 59, 59, 999);
 
-    const endOfRange = new Date(startOfToday);
-    endOfRange.setDate(endOfRange.getDate() + daysAhead + 1);
+    const endOfRange = new Date(endOfToday);
+    endOfRange.setDate(endOfRange.getDate() + daysAhead);
 
     const tasks = await this.prisma.task.findMany({
       where: {
@@ -135,7 +134,7 @@ export class TaskService {
       orderBy: { dueAt: 'asc' },
       take: MAX_LIST,
       include: {
-        deal: { select: { id: true, title: true,  pipelineId: true  } },
+        deal: { select: { id: true, title: true, pipelineId: true } },
       },
     });
 
@@ -144,9 +143,11 @@ export class TaskService {
     const later: TaskWithDeal[] = [];
 
     for (const t of tasks) {
-      if (t.dueAt < startOfToday) {
+      const dueMs = new Date(t.dueAt).getTime();
+
+      if (dueMs < nowMs) {
         overdue.push(t);
-      } else if (t.dueAt < endOfToday) {
+      } else if (dueMs <= endOfToday.getTime()) {
         today.push(t);
       } else {
         later.push(t);

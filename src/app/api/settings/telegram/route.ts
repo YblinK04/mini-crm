@@ -6,7 +6,7 @@ import {
   updateSettings,
   type SettingsUpdate,
 } from '@/lib/settings';
-import { requireOwnerOrAdmin } from '@/lib/auth-helpers';
+import { requireAuth, requireOwnerOrAdmin } from '@/lib/auth-helpers';
 import * as tg from '@/lib/channels/telegram/client';
 
 function responseShape(settings: {
@@ -24,7 +24,7 @@ function responseShape(settings: {
 
 export async function GET(): Promise<Response> {
   const session = await auth();
-  const denied = requireOwnerOrAdmin(session);
+  const denied = requireAuth(session);
   if (denied) return denied;
 
   const settings = await getSettings();

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useIsViewer } from '@/lib/hooks/use-is-viewer'; 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Plus, Loader2, CalendarIcon } from 'lucide-react';
@@ -9,7 +10,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { format } from 'date-fns';
 import { ru } from 'date-fns/locale';
 
-// 1. Описываем типы пропсов
 type TaskQuikFormProps = {
   defaultDate?: Date;
   isPending?: boolean;
@@ -21,8 +21,9 @@ export function TaskQuikForm({
   isPending = false,
   onSubmit,
 }: TaskQuikFormProps) {
-  // 2. Убрали useMutation, useQueryClient, toast и fetch. 
-  // Вся логика теперь на стороне родителя (TodayView).
+  const isViewer = useIsViewer();
+  
+  const isDisabled = isViewer || isPending;
   
   const [title, setTitle] = useState('');
   const [date, setDate] = useState<Date>(defaultDate);
@@ -31,6 +32,8 @@ export function TaskQuikForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+    
+    if (isViewer) return;
 
     const [hours, minutes] = time.split(':').map(Number);
     const dueAt = new Date(date);
@@ -49,7 +52,8 @@ export function TaskQuikForm({
       <Input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="Что нужно сделать?"
+        placeholder={isViewer ? 'Демо-режим: создание задач недоступно' : 'Что нужно сделать?'}
+        disabled={isDisabled} 
         className="flex-1 border-none bg-transparent focus-visible:ring-0 shadow-none text-sm h-9"
       />
 
@@ -57,9 +61,12 @@ export function TaskQuikForm({
         <Popover>
           <PopoverTrigger asChild>
             <Button
+              type="button"
               variant="ghost"
               size="sm"
               className="h-full px-3 text-xs gap-1.5 hover:bg-muted font-normal rounded-r-none"
+              disabled={isDisabled} 
+              title={isViewer ? 'Демо-режим: изменение даты недоступно' : undefined}
             >
               <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
               {format(date, 'dd.MM.yyyy')}
@@ -69,7 +76,10 @@ export function TaskQuikForm({
             <Calendar
               mode="single"
               selected={date}
-              onSelect={(d) => d && setDate(d)}
+              onSelect={(d) => {
+                if (!isViewer && d) setDate(d);
+              }}
+              disabled={isViewer} 
               locale={ru}
             />
           </PopoverContent>
@@ -81,7 +91,8 @@ export function TaskQuikForm({
           type="time"
           value={time}
           onChange={(e) => setTime(e.target.value)}
-          className="w-[110px] h-full bg-transparent text-xs text-foreground focus:outline-none focus:ring-0 px-3 cursor-pointer"
+          disabled={isDisabled} 
+          className="w-[110px] h-full bg-transparent text-xs text-foreground focus:outline-none focus:ring-0 px-3 disabled:cursor-not-allowed disabled:opacity-50"
         />
       </div>
 
@@ -89,7 +100,8 @@ export function TaskQuikForm({
         type="submit"
         size="icon"
         className="h-9 w-9 rounded-md shrink-0"
-        disabled={!title.trim() || isPending}
+        disabled={!title.trim() || isDisabled} 
+        title={isViewer ? 'Демо-режим: создание задач недоступно' : undefined}
       >
         {isPending ? (
           <Loader2 className="h-4 w-4 animate-spin" />

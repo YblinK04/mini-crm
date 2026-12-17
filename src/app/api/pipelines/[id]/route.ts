@@ -11,6 +11,34 @@ interface RouteContext {
   }>;
 }
 
+async function validateUniqueOutcome(
+  pipelineId: string,
+  outcome: string,
+  excludeStageId?: string,
+): Promise<string | null> {
+  if (outcome === 'NONE') return null;
+
+  const where: any = {
+    pipelineId,
+    outcome,
+  };
+
+  if (excludeStageId) {
+    where.id = { not: excludeStageId };
+  }
+
+  const existing = await prisma.stage.findFirst({
+    where,
+    select: { name: true },
+  });
+
+  if (existing) {
+    return `В воронке уже есть этап с исходом «${outcome}»: «${existing.name}»`;
+  }
+
+  return null;
+}
+
 export async function PATCH(
   request: Request,
   context: RouteContext
@@ -34,17 +62,35 @@ export async function PATCH(
       return NextResponse.json({ error: 'Некорректный JSON тела запроса' }, { status: 400 });
     }
 
-    const { action, name, color, stageId, autoTaskTitle, autoTaskDays } = body;
+    const { action, name, color, stageId, autoTaskTitle, autoTaskDays, outcome } = body;
+
+    if (outcome !== undefined && !['NONE', 'WON', 'LOST'].includes(outcome)) {
+      return NextResponse.json(
+        { error: 'Недопустимое значение outcome. Допустимые: NONE, WON, LOST' },
+        { status: 400 }
+      );
+    }
 
     if (action === 'UPDATE_STAGE') {
       if (!stageId) {
         return NextResponse.json({ error: 'Параметр stageId обязателен' }, { status: 400 });
       }
 
+      if (outcome !== undefined) {
+        const error = await validateUniqueOutcome(pipelineId, outcome, String(stageId));
+        if (error) {
+          return NextResponse.json({ error }, { status: 400 });
+        }
+      }
+
       const oldStage = await prisma.stage.findFirst({
         where: { id: String(stageId), pipeline: { organizationId } },
-        select: { name: true },
+        select: { name: true, outcome: true },
       });
+
+      if (!oldStage) {
+        return NextResponse.json({ error: 'Этап не найден' }, { status: 404 });
+      }
 
       const updatedStage = await pipelineService.updateStage(
         String(stageId),
@@ -53,6 +99,7 @@ export async function PATCH(
           color,
           autoTaskTitle: autoTaskTitle ?? null,
           autoTaskDays: autoTaskDays ?? null,
+          outcome: outcome ?? undefined,
         },
         organizationId
       );
@@ -66,6 +113,8 @@ export async function PATCH(
           stageId: updatedStage.id,
           fromName: oldStage?.name ?? null,
           toName: updatedStage.name,
+          fromOutcome: oldStage?.outcome ?? null,
+          toOutcome: updatedStage.outcome,
         },
       });
 
@@ -77,8 +126,20 @@ export async function PATCH(
         return NextResponse.json({ error: 'Название колонки не может быть пустым' }, { status: 400 });
       }
 
+      const resolvedOutcome = outcome ?? 'NONE';
+
+      const error = await validateUniqueOutcome(pipelineId, resolvedOutcome);
+      if (error) {
+        return NextResponse.json({ error }, { status: 400 });
+      }
+
       const newStage = await pipelineService.createStage(
-        { name: String(name), color: color ? String(color) : undefined, pipelineId },
+        { 
+          name: String(name), 
+          color: color ? String(color) : undefined, 
+          pipelineId,
+          outcome: resolvedOutcome,
+        },
         organizationId
       );
 
@@ -91,6 +152,7 @@ export async function PATCH(
           stageId: newStage.id,
           name: newStage.name,
           color: newStage.color,
+          outcome: newStage.outcome,
         },
       });
 
@@ -135,23 +197,40 @@ export async function DELETE(
 
     const stageToDelete = await prisma.stage.findFirst({
       where: { id: stageId, pipeline: { organizationId } },
-      select: { name: true },
+      select: { name: true, outcome: true },
     });
+
+    if (!stageToDelete) {
+      return NextResponse.json({ error: 'Этап не найден' }, { status: 404 });
+    }
+
+    const dealsCount = await prisma.deal.count({
+      where: { stageId },
+    });
+
+    if (dealsCount > 0) {
+      return NextResponse.json(
+        { 
+          error: `Нельзя удалить этап «${stageToDelete.name}»: в нём находится ${dealsCount} ${declineDeals(dealsCount)}. Сначала переместите сделки в другую колонку.`,
+          resource: 'STAGE_WITH_DEALS'
+        },
+        { status: 403 }
+      );
+    }
 
     const result = await pipelineService.deleteStage(stageId, organizationId);
 
-    if (stageToDelete) {
-      await logPipelineAudit({
-        organizationId,
-        pipelineId,
-        userId,
-        action: 'STAGE_DELETED',
-        metadata: {
-          stageId,
-          name: stageToDelete.name,
-        },
-      });
-    }
+    await logPipelineAudit({
+      organizationId,
+      pipelineId,
+      userId,
+      action: 'STAGE_DELETED',
+      metadata: {
+        stageId,
+        name: stageToDelete.name,
+        outcome: stageToDelete.outcome,
+      },
+    });
 
     return NextResponse.json(result, { status: 200 });
 
@@ -163,4 +242,14 @@ export async function DELETE(
     });
     return NextResponse.json({ error: errorMessage }, { status: 400 });
   }
+}
+
+function declineDeals(count: number): string {
+  const lastTwo = count % 100;
+  const lastOne = count % 10;
+
+  if (lastTwo >= 11 && lastTwo <= 19) return 'сделок';
+  if (lastOne === 1) return 'сделка';
+  if (lastOne >= 2 && lastOne <= 4) return 'сделки';
+  return 'сделок';
 }

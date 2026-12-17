@@ -4,8 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDealStore } from '@/store/useDealStore';
 import { toast } from 'sonner';
 
-export interface CreateStagePayload { name: string; color?: string; }
-export interface UpdateStagePayload { stageId: string; name: string; color: string;autoTaskTitle?: string | null; autoTaskDays?: number | null; }
+export interface CreateStagePayload { name: string; color?: string; outcome?: string; }
+export interface UpdateStagePayload { stageId: string; name: string; color: string;autoTaskTitle?: string | null; autoTaskDays?: number | null; outcome?: string; }
 
 export function useStageMutations(pipelineId: string) {
   const queryClient = useQueryClient();
@@ -16,7 +16,7 @@ export function useStageMutations(pipelineId: string) {
       const response = await fetch(`/api/pipelines/${pipelineId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'CREATE_STAGE', name: data.name.trim(), color: data.color }),
+        body: JSON.stringify({ action: 'CREATE_STAGE', name: data.name.trim(), color: data.color, outcome: data.outcome ?? 'NONE', }),
       });
 
       if (!response.ok) {
@@ -50,7 +50,10 @@ export function useStageMutations(pipelineId: string) {
         name: data.name.trim(), 
         color: data.color,
         autoTaskTitle: data.autoTaskTitle ?? null,  
-        autoTaskDays: data.autoTaskDays ?? null, }),
+        autoTaskDays: data.autoTaskDays ?? null,
+        outcome: data.outcome,
+      }),
+      
       });
 
       if (!response.ok) {

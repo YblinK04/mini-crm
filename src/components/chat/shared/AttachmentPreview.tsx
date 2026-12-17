@@ -49,7 +49,7 @@ export function AttachmentPreview({
           <button
             type="button"
             onClick={onRemove}
-            className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-destructive text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow-md"
+            className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-destructive text-destructive-foreground opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex items-center justify-center shadow-md"
             title="Удалить"
           >
             <X className="h-3 w-3" />

@@ -142,7 +142,7 @@ export function InboxView() {
             </p>
           </div>
         ) : (
-          <div className="flex h-[calc(100dvh-200px)] md:h-[calc(100vh-200px)] border rounded-none md:rounded-2xl overflow-hidden bg-background flex-col md:flex-row">
+          <div className="flex h-[calc(100dvh-180px)] md:h-[calc(100vh-200px)] border rounded-none md:rounded-2xl overflow-hidden bg-background flex-col md:flex-row">
             <div
               className={cn(
                 'w-full md:w-1/3 border-r flex flex-col min-w-0',
@@ -271,13 +271,14 @@ export function InboxView() {
                     </div>
                   </div>
 
-                  <div className="flex-1 flex flex-col p-3 md:p-4 min-h-0 overflow-hidden">
+                  <div className="flex-1 flex flex-col p-2 md:p-4 min-h-0 overflow-hidden">
                     <Chat
                       dealId={selectedDealId}
                       webToken={selectedDeal.publicToken ?? null}
                       hasTelegramContact={Boolean(
                         selectedDeal.contacts?.[0]?.telegramChatId,
                       )}
+                      className="h-full"
                     />
                   </div>
                 </div>

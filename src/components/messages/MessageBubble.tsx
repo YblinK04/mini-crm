@@ -1,28 +1,18 @@
 'use client';
 
-import { Brain, Globe, MessageCircle, MoreVertical, Pencil, Trash2 } from 'lucide-react';
-import { TrainingLabel } from '@prisma/client';
+import { Globe, MessageCircle, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { MessageJSON } from './api';
 import { AttachmentPreview } from '@/components/chat/shared/AttachmentPreview';
 
 const LOCALE = 'ru-RU';
-
-const LABEL_OPTIONS: { value: TrainingLabel; label: string; emoji: string }[] = [
-  { value: TrainingLabel.LEAD, label: 'Лид / заявка', emoji: '🎯' },
-  { value: TrainingLabel.SPAM, label: 'Спам', emoji: '🚫' },
-  { value: TrainingLabel.COMPLAINT, label: 'Жалоба', emoji: '😠' },
-  { value: TrainingLabel.OTHER, label: 'Другое', emoji: '💬' },
-];
 
 function formatTime(createdAt: string): string {
   const d = new Date(createdAt);
@@ -50,14 +40,13 @@ function formatTime(createdAt: string): string {
 
 interface MessageBubbleProps {
   message: MessageJSON;
-  onLabel?: (messageId: string, label: TrainingLabel) => void;
-  onEdit?: (msg: MessageJSON) => void;     
-  onDelete?: (msg: MessageJSON) => void;  
+  onEdit?: (msg: MessageJSON) => void;
+  onDelete?: (msg: MessageJSON) => void;
 }
 
-export function MessageBubble({ message, onLabel, onEdit, onDelete }: MessageBubbleProps) {
+export function MessageBubble({ message, onEdit, onDelete }: MessageBubbleProps) {
   const raw = message.rawPayload ?? {};
-  
+
   if (raw.systemType === 'channel_transfer' && message.content) {
     return (
       <div className="flex items-center justify-center gap-2 py-2 px-4 w-full">
@@ -73,9 +62,8 @@ export function MessageBubble({ message, onLabel, onEdit, onDelete }: MessageBub
   const isOut = message.direction === 'OUT';
   const isTemp = message.id.startsWith('temp-');
   const isWeb = message.channel === 'WEB';
-  const isDeleted = Boolean(message.deletedAt); 
+  const isDeleted = Boolean(message.deletedAt);
 
-  const canLabel = Boolean(onLabel) && !isOut && !isTemp;
   const hasAttachment =
     message.attachments &&
     typeof message.attachments === 'object' &&
@@ -119,24 +107,30 @@ export function MessageBubble({ message, onLabel, onEdit, onDelete }: MessageBub
       )}
 
       <div className={cn('flex items-start gap-1 w-full', isOut ? 'flex-row-reverse' : 'flex-row')}>
-        
         {(onEdit || onDelete) && (
-          <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center pt-1 shrink-0">
+          <div
+            className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex items-center pt-1 shrink-0"
+          >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 rounded-full"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <MoreVertical className="h-3.5 w-3.5" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align={isOut ? 'end' : 'start'} className="w-36">
-               {isOut && onEdit && (
+                {isOut && onEdit && (
                   <DropdownMenuItem onClick={() => onEdit(message)}>
                     <Pencil className="h-3.5 w-3.5 mr-2" /> Редактировать
-                    </DropdownMenuItem>
-                  )}
+                  </DropdownMenuItem>
+                )}
                 {onDelete && (
-                  <DropdownMenuItem 
-                    onClick={() => onDelete(message)} 
+                  <DropdownMenuItem
+                    onClick={() => onDelete(message)}
                     className="text-destructive focus:text-destructive focus:bg-destructive/10"
                   >
                     <Trash2 className="h-3.5 w-3.5 mr-2" /> Удалить
@@ -160,12 +154,6 @@ export function MessageBubble({ message, onLabel, onEdit, onDelete }: MessageBub
             {message.content}
           </div>
         )}
-
-        {!isOut && canLabel && (
-          <div className="pt-1 shrink-0">
-            <LabelDropdown messageId={message.id} onLabel={onLabel!} />
-          </div>
-        )}
       </div>
 
       <span className="text-[10px] text-muted-foreground/60 px-1 tabular-nums flex items-center gap-1">
@@ -181,50 +169,5 @@ export function MessageBubble({ message, onLabel, onEdit, onDelete }: MessageBub
         {formatTime(message.createdAt)}
       </span>
     </div>
-  );
-}
-
-function LabelDropdown({
-  messageId,
-  onLabel,
-}: {
-  messageId: string;
-  onLabel: (messageId: string, label: TrainingLabel) => void;
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className={cn(
-            'shrink-0 h-6 w-6 flex items-center justify-center rounded-full',
-            'border border-border/60 bg-background text-muted-foreground',
-            'opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
-            'transition-opacity duration-150 hover:text-primary hover:border-primary/40',
-          )}
-          aria-label="Разметить сообщение для классификатора"
-          title="Разметить для обучения"
-        >
-          <Brain className="h-3 w-3" aria-hidden="true" />
-        </button>
-      </DropdownMenuTrigger>
-
-      <DropdownMenuContent align="start" className="w-48">
-        <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
-          Разметить как
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {LABEL_OPTIONS.map((opt) => (
-          <DropdownMenuItem
-            key={opt.value}
-            className="text-xs cursor-pointer gap-2"
-            onClick={() => onLabel(messageId, opt.value)}
-          >
-            <span aria-hidden="true">{opt.emoji}</span>
-            <span>{opt.label}</span>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }

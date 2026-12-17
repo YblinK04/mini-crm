@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useWatch } from 'react-hook-form';
+import { useIsViewer } from '@/lib/hooks/use-is-viewer';
 import { useEditDealForm, type Deal } from '@/store/forms/useEditDealForm';
 import { useDealMutations } from '@/store/mutations/useDealMutations';
 import {
@@ -41,6 +42,7 @@ import { useWebChatStatus } from '../deals/useWebChatStatus';
 import type { ContactOption, DealSavePayload } from '../deals/types';
 import { DealTasks } from '../tasks/DealTasks';
 import { Chat } from '../messages/Chat';
+import { DealDeleteDialog } from './ui/DealDeleteDialog';
 
 interface EditDealDialogProps {
   deal: Deal | null | undefined;
@@ -53,7 +55,11 @@ export function EditDealDialog({
   open,
   onOpenChange,
 }: EditDealDialogProps) {
+  const isViewer = useIsViewer();
+  
   const { updateDeal, deleteDeal } = useDealMutations(deal?.pipelineId ?? '');
+  
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const {
     data: contacts = [],
@@ -76,7 +82,7 @@ export function EditDealDialog({
       await updateDeal.mutateAsync({
         id: payload.id,
         title: payload.title,
-        budget: Math.round(Number(payload.budget) * 100), 
+        budget: payload.budget, 
         description: payload.description,
         priority: payload.priority,
         customFields: payload.customFields,
@@ -91,7 +97,6 @@ export function EditDealDialog({
     form,
     isSubmitting,
     handleSubmit,
-    deleteDeal: deleteDealHandler,
   } = useEditDealForm({
     deal,
     open,
@@ -153,7 +158,7 @@ export function EditDealDialog({
                     name="title"
                     label="Название сделки / Клиент"
                     placeholder="Название сделки"
-                    disabled={isSubmitting}
+                    disabled={isViewer || isSubmitting} 
                   />
 
                   <div className="space-y-2">
@@ -169,7 +174,7 @@ export function EditDealDialog({
                       isError={contactsError}
                       value={selectedContactId}
                       onChange={handleContactChange}
-                      disabled={isSubmitting}
+                      disabled={isViewer || isSubmitting} 
                     />
 
                     {persistedContact && (
@@ -178,14 +183,16 @@ export function EditDealDialog({
                           contactId={persistedContact.id}
                           initialBlocked={Boolean(persistedContact.blockedAt)}
                           dealId={deal.id}
-                          disabled={contactChangedButUnsaved}
+                          disabled={isViewer || isSubmitting || contactChangedButUnsaved}
                         />
                         <p className="text-[10px] leading-relaxed text-muted-foreground">
-                          {contactChangedButUnsaved
-                            ? 'Сначала сохраните смену контакта — блокировка относится к сохранённому контакту.'
-                            : persistedContact.blockedAt
-                              ? 'Клиент не может писать в Telegram и веб-чат. Разблокируйте, чтобы восстановить переписку.'
-                              : 'Заблокированный клиент не сможет писать в Telegram и веб-чат. Все открытые чаты будут закрыты.'}
+                          {isViewer 
+                            ? 'Демо-режим: управление контактами недоступно.'
+                            : contactChangedButUnsaved
+                              ? 'Сначала сохраните смену контакта — блокировка относится к сохранённому контакту.'
+                              : persistedContact.blockedAt
+                                ? 'Клиент не может писать в Telegram и веб-чат. Разблокируйте, чтобы восстановить переписку.'
+                                : 'Заблокированный клиент не сможет писать в Telegram и веб-чат. Все открытые чаты будут закрыты.'}
                         </p>
                       </div>
                     )}
@@ -196,7 +203,7 @@ export function EditDealDialog({
                     name="budget"
                     label="Бюджет сделки (₽)"
                     type="number"
-                    disabled={isSubmitting}
+                    disabled={isViewer || isSubmitting} 
                     isBudget
                   />
 
@@ -205,13 +212,13 @@ export function EditDealDialog({
                     name="description"
                     label="Описание сделки"
                     placeholder="Примечания к сделке..."
-                    disabled={isSubmitting}
+                    disabled={isViewer || isSubmitting} 
                     isTextArea
                   />
 
                   <CRMPrioritySelect
                     control={form.control}
-                    disabled={isSubmitting}
+                    disabled={isViewer || isSubmitting} 
                   />
 
                   <div className="space-y-2">
@@ -227,7 +234,7 @@ export function EditDealDialog({
                           { shouldDirty: true },
                         )
                       }
-                      disabled={isSubmitting}
+                      disabled={isViewer || isSubmitting} 
                     >
                       <SelectTrigger className="h-9">
                         <SelectValue placeholder="Выберите канал..." />
@@ -245,7 +252,7 @@ export function EditDealDialog({
 
                   <CustomFieldsSection
                     control={form.control}
-                    disabled={isSubmitting}
+                    disabled={isViewer || isSubmitting} 
                   />
                 </TabsContent>
 
@@ -283,8 +290,9 @@ export function EditDealDialog({
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={deleteDealHandler}
-                  disabled={isSubmitting}
+                  onClick={() => setIsDeleteModalOpen(true)}
+                  disabled={isViewer || isSubmitting} 
+                  title={isViewer ? 'Демо-режим: удаление недоступно' : undefined}
                   className="rounded-xl text-xs font-semibold text-muted-foreground hover:text-destructive hover:bg-destructive/5 gap-1.5 h-10 px-3"
                 >
                   <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -296,17 +304,18 @@ export function EditDealDialog({
                     type="button"
                     variant="ghost"
                     onClick={() => onOpenChange(false)}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting} 
                     className="rounded-xl text-xs font-semibold h-10"
                   >
                     Закрыть
                   </Button>
                   <Button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isViewer || isSubmitting} 
+                    title={isViewer ? 'Демо-режим: сохранение недоступно' : undefined}
                     className="min-w-[140px] rounded-xl text-xs font-semibold h-10"
                   >
-                    Сохранить изменения
+                    {isViewer ? 'Только просмотр' : 'Сохранить изменения'}
                   </Button>
                 </div>
               </DialogFooter>
@@ -314,6 +323,26 @@ export function EditDealDialog({
           </Form>
         ) : null}
       </DialogContent>
+
+      {deal && (
+        <DealDeleteDialog
+          open={isDeleteModalOpen}
+          onOpenChange={setIsDeleteModalOpen}
+          dealTitle={deal.title}
+          isPending={deleteDeal.isPending}
+          onDelete={() => {
+            deleteDeal.mutate(
+              { dealId: deal.id, stageId: deal.stageId },
+              {
+                onSuccess: () => {
+                  setIsDeleteModalOpen(false);
+                  onOpenChange(false);
+                },
+              }
+            );
+          }}
+        />
+      )}
     </Dialog>
   );
 }

@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2, TrendingUp, Users, Wallet, MessageCircle, AlertCircle, RefreshCw, Target, XCircle } from 'lucide-react';
+import { Loader2, TrendingUp, Users, Wallet, MessageCircle, AlertCircle, RefreshCw, Target, XCircle, Award } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { MetricCard } from './MetricCards';
-import { StageFunnel } from './StageFunnel';
 import { ChannelStats } from './ChannelStats';
-import { usePipelineAnalytics, type AnalyticsFilters } from './hooks/usePipelineAnalytics';
+import { usePipelineAnalytics, type AnalyticsFilters,} from './hooks/usePipelineAnalytics';
 
 interface PipelineAnalyticsProps {
   pipelineId: string;
@@ -19,14 +19,12 @@ const CHANNEL_LABELS: Record<string, string> = {
   PHONE: 'Телефон',
   MEETING: 'Встреча',
   CRM_CHAT: 'Чат CRM',
-  WEB: 'Mini App / Веб-чат',  
+  WEB: 'Mini App / Веб-чат',
   NOT_SPECIFIED: 'Не указан',
 };
 
-const formatCurrency = (value: number): string => {
-  if (!Number.isFinite(value)) return '0';
-  return value.toLocaleString('ru-RU');
-};
+const formatCurrency = (value: number): string =>
+  Number.isFinite(value) ? value.toLocaleString('ru-RU') : '0';
 
 export function PipelineAnalytics({ pipelineId }: PipelineAnalyticsProps) {
   const [filters, setFilters] = useState<AnalyticsFilters>({});
@@ -74,6 +72,10 @@ export function PipelineAnalytics({ pipelineId }: PipelineAnalyticsProps) {
 
   if (!data) return null;
 
+  const totalBudget = data.stages.reduce((sum, s) => sum + (s.totalBudget || 0), 0);
+  const avgBudget = data.totalDeals > 0 ? totalBudget / data.totalDeals : 0;
+  const hasActiveFilters = !!(filters.from || filters.to);
+
   return (
     <div className="space-y-6">
       <div className="flex items-end gap-3 flex-wrap">
@@ -95,18 +97,14 @@ export function PipelineAnalytics({ pipelineId }: PipelineAnalyticsProps) {
             className="h-9 rounded-md border border-input bg-background px-3 text-sm"
           />
         </div>
-        <Button size="sm" onClick={applyFilters}>
-          Применить
-        </Button>
-        {(filters.from || filters.to) && (
-          <Button variant="ghost" size="sm" onClick={resetFilters}>
-            Сбросить
-          </Button>
-        )}
-        {(filters.from || filters.to) && (
-          <span className="text-xs text-muted-foreground">
-            Период: {filters.from || '...'} — {filters.to || '...'}
-          </span>
+        <Button size="sm" onClick={applyFilters}>Применить</Button>
+        {hasActiveFilters && (
+          <>
+            <Button variant="ghost" size="sm" onClick={resetFilters}>Сбросить</Button>
+            <span className="text-xs text-muted-foreground">
+              Период: {filters.from || '...'} — {filters.to || '...'}
+            </span>
+          </>
         )}
       </div>
 
@@ -120,12 +118,8 @@ export function PipelineAnalytics({ pipelineId }: PipelineAnalyticsProps) {
         <MetricCard
           icon={<Wallet className="h-3.5 w-3.5" />}
           label="Деньги в работе"
-          value={`${formatCurrency(data.stages.reduce((s, x) => s + (x.totalBudget || 0), 0))} ₽`}
-          subtitle={`Средний бюджет: ${formatCurrency(
-            data.totalDeals > 0
-              ? data.stages.reduce((s, x) => s + (x.totalBudget || 0), 0) / data.totalDeals
-              : 0
-          )} ₽`}
+          value={`${formatCurrency(totalBudget)} ₽`}
+          subtitle={`Средний бюджет: ${formatCurrency(avgBudget)} ₽`}
         />
         <MetricCard
           icon={<TrendingUp className="h-3.5 w-3.5" />}
@@ -136,27 +130,65 @@ export function PipelineAnalytics({ pipelineId }: PipelineAnalyticsProps) {
         <MetricCard
           icon={<MessageCircle className="h-3.5 w-3.5" />}
           label="Лучший канал"
-          value={
-            data.bestChannel
-              ? CHANNEL_LABELS[data.bestChannel.channel] || data.bestChannel.channel
-              : '—'
-          }
-          subtitle={
-            data.bestChannel
-              ? `${data.bestChannel.conversion}% конверсия · ${data.bestChannel.total} сделок`
-              : 'Нет данных'
-          }
+          value={data.bestChannel ? (CHANNEL_LABELS[data.bestChannel.channel] || data.bestChannel.channel) : '—'}
+          subtitle={data.bestChannel ? `${data.bestChannel.conversion}% конверсия · ${data.bestChannel.total} сделок` : 'Нет данных'}
         />
         <MetricCard
           icon={<XCircle className="h-3.5 w-3.5" />}
           label="Потеряно"
           value={data.lostDeals}
-          subtitle={`Не достигли «${data.finalStageName}»`}
+          subtitle={`Не достигли «${data.wonStageName}»`}
         />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <StageFunnel stages={data.stages} />
+        <div className="space-y-4 rounded-xl border border-muted/20 bg-card p-5">
+          <div className="flex items-center gap-2">
+            <Target className="h-4 w-4 text-primary" />
+            <h3 className="text-sm font-semibold">Воронка по этапам</h3>
+          </div>
+          <div className="space-y-3">
+            {data.stages.map((stage) => (
+              <div key={stage.id} className="space-y-1.5">
+                <div className="flex justify-between items-center text-sm">
+                  <span className="font-medium flex items-center gap-1.5">
+                    {stage.name}
+                    {stage.outcome === 'WON' && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                        <Award className="h-3 w-3" />
+                        успех
+                      </span>
+                    )}
+                    {stage.outcome === 'LOST' && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-red-700 bg-red-500/10 px-1.5 py-0.5 rounded">
+                        <XCircle className="h-3 w-3" />
+                        отказ
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-muted-foreground tabular-nums text-xs">
+                    {stage.count} ({stage.percentage}%)
+                  </span>
+                </div>
+                <div className="h-2.5 w-full bg-muted rounded-full overflow-hidden">
+                  <div
+                    className={cn(
+                      'h-full transition-all duration-300',
+                      stage.outcome === 'WON' && 'bg-emerald-500',
+                      stage.outcome === 'LOST' && 'bg-red-500',
+                      (!stage.outcome || stage.outcome === 'NONE') && 'bg-primary',
+                    )}
+                    style={{ width: `${stage.percentage}%` }}
+                  />
+                </div>
+                <div className="text-[10px] text-muted-foreground text-right tabular-nums">
+                  {formatCurrency(stage.totalBudget)} ₽
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <ChannelStats channels={data.channels} />
       </div>
     </div>

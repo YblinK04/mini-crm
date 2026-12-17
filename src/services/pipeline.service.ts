@@ -1,6 +1,7 @@
 import { PrismaClient, Pipeline, Stage, Prisma } from '@prisma/client';
 import { prisma as globalPrisma } from '@/lib/prisma';
 import { CreatePipelineSchema, type CreatePipelineInput } from '@/lib/schemas';
+import { PipelineNotFoundError } from '@/lib/errors';
 
 export function parseJsonRecord(
   value: Prisma.JsonValue | null | undefined,
@@ -93,14 +94,14 @@ export class PipelineService {
         },
       });
 
-      const defaultStages = [
-        { name: 'Новая заявка', color: '#3b82f6', order: 0 },
-        { name: 'Переговоры / Квалификация', color: '#f59e0b', order: 1 },
-        { name: 'КП / Смета отправлена', color: '#8b5cf6', order: 2 },
-        { name: 'Согласование / Договор', color: '#ec4899', order: 3 },
-        { name: 'Успешно реализовано 👑', color: '#10b981', order: 4 },
-        { name: 'Отказ / Не реализовано', color: '#ef4444', order: 5 },
-      ];
+    const defaultStages = [
+      { name: 'Новая заявка', color: '#3b82f6', order: 0, outcome: 'NONE' },
+      { name: 'В работе', color: '#f59e0b', order: 1, outcome: 'NONE' },
+      { name: 'Предложение', color: '#8b5cf6', order: 2, outcome: 'NONE' },
+      { name: 'Ожидание оплаты', color: '#ec4899', order: 3, outcome: 'NONE' },
+      { name: 'Успешно реализовано', color: '#10b981', order: 4, outcome: 'WON' },   // <--- WON
+      { name: 'Отказ', color: '#ef4444', order: 5, outcome: 'LOST' },  // <--- LOST
+];
 
       await tx.stage.createMany({
         data: defaultStages.map((stage) => ({
@@ -134,106 +135,107 @@ export class PipelineService {
   }
 
   async getPipelineData(
-    pipelineId: string,
-    organizationId: string,
-  ): Promise<PipelineDataDTO> {
-    try {
-      const [pipeline, budgetAggregations] = await Promise.all([
-        this.prisma.pipeline.findFirst({
-          where: { id: pipelineId, organizationId },
-          include: {
-            stages: {
-              orderBy: { order: 'asc' },
-              include: {
-                deals: {
-                  select: {
-                    id: true,
-                    title: true,
-                    description: true,
-                    budget: true,
-                    priority: true,
-                    order: true,
-                    closeDate: true,
-                    pipelineId: true,
-                    stageId: true,
-                    assigneeId: true,
-                    companyId: true,
-                    organizationId: true,
-                    customFields: true,
-                    createdAt: true,
-                    stageEnteredAt: true,
-                    updatedAt: true,
-                    channel: true,
-                    chatClosedAt: true,         
-                    publicToken: true,
-                    company: { select: { name: true } },
-                    contacts: {
-                      select: { id: true, firstName: true, phone: true, blockedAt: true },
-                    },
-                    assignee: {
-                      select: { id: true, name: true, email: true, image: true },
-                    },
+  pipelineId: string,
+  organizationId: string,
+): Promise<PipelineDataDTO> {
+  let pipeline;
+  let budgetAggregations;
+
+  try {
+    [pipeline, budgetAggregations] = await Promise.all([
+      this.prisma.pipeline.findFirst({
+        where: { id: pipelineId, organizationId },
+        include: {
+          stages: {
+            orderBy: { order: 'asc' },
+            include: {
+              deals: {
+                select: {
+                  id: true,
+                  title: true,
+                  description: true,
+                  budget: true,
+                  priority: true,
+                  order: true,
+                  closeDate: true,
+                  pipelineId: true,
+                  stageId: true,
+                  assigneeId: true,
+                  companyId: true,
+                  organizationId: true,
+                  customFields: true,
+                  createdAt: true,
+                  stageEnteredAt: true,
+                  updatedAt: true,
+                  channel: true,
+                  chatClosedAt: true,
+                  publicToken: true,
+                  company: { select: { name: true } },
+                  contacts: {
+                    select: { id: true, firstName: true, phone: true, blockedAt: true },
+                  },
+                  assignee: {
+                    select: { id: true, name: true, email: true, image: true },
                   },
                 },
               },
             },
           },
-        }),
+        },
+      }),
 
-        this.prisma.deal.groupBy({
-          by: ['stageId'],
-          where: { pipelineId, organizationId },
-          _sum: { budget: true },
-        }),
-      ]);
-
-      if (!pipeline) {
-        throw new Error(
-          'Указанная воронка продаж не найдена в системе или доступ к ней ограничен.',
-        );
-      }
-
-      const budgetMap = new Map<string, number>();
-      budgetAggregations.forEach((item) => {
-        budgetMap.set(item.stageId, Number(item._sum.budget ?? 0));
-      });
-
-      const stagesWithBudgets: StageDTO[] = pipeline.stages.map((stage) => {
-        const sortedDeals = [...stage.deals].sort((a, b) => a.order - b.order);
-
-        const deals: DealDTO[] = sortedDeals.map((deal) => ({
-          ...deal,
-          budget: Number(deal.budget),
-          customFields: parseJsonRecord(deal.customFields),
-        }));
-
-        return {
-          ...stage,
-          totalBudget: budgetMap.get(stage.id) ?? 0,
-          deals,
-          isInbox: pipeline.isInbox,
-        };
-      });
-
-      return {
-        ...pipeline,
-        stages: stagesWithBudgets,
-      };
-    } catch (error) {
-      console.error(
-        ` [CRM_PIPELINE_DATA_CRITICAL] Ошибка сборки Kanban-данных для воронки ${pipelineId}:`,
-        error,
-      );
-      throw new Error(
-        'Не удалось загрузить данные Kanban-доски. Ошибка локальной СУБД.',
-      );
-    }
+      this.prisma.deal.groupBy({
+        by: ['stageId'],
+        where: { pipelineId, organizationId },
+        _sum: { budget: true },
+      }),
+    ]);
+  } catch (error) {
+    console.error(
+      `[CRM_PIPELINE_DATA_CRITICAL] Ошибка сборки Kanban-данных для воронки ${pipelineId}:`,
+      error,
+    );
+    throw new Error(
+      'Не удалось загрузить данные Kanban-доски. Ошибка локальной СУБД.',
+    );
   }
+
+  if (!pipeline) {
+    throw new PipelineNotFoundError(pipelineId);
+  }
+
+  const budgetMap = new Map<string, number>();
+  budgetAggregations.forEach((item) => {
+    budgetMap.set(item.stageId, Number(item._sum.budget ?? 0));
+  });
+
+  const stagesWithBudgets: StageDTO[] = pipeline.stages.map((stage) => {
+    const sortedDeals = [...stage.deals].sort((a, b) => a.order - b.order);
+
+    const deals: DealDTO[] = sortedDeals.map((deal) => ({
+      ...deal,
+      budget: Number(deal.budget),
+      customFields: parseJsonRecord(deal.customFields),
+    }));
+
+    return {
+      ...stage,
+      totalBudget: budgetMap.get(stage.id) ?? 0,
+      deals,
+      isInbox: pipeline.isInbox,
+    };
+  });
+
+  return {
+    ...pipeline,
+    stages: stagesWithBudgets,
+  };
+}
 
   async getOrganizationPipelines(organizationId: string): Promise<Pipeline[]> {
     try {
       return await this.prisma.pipeline.findMany({
-        where: { organizationId },
+        where: { organizationId, isInbox: false,  },
         orderBy: { createdAt: 'asc' },
       });
     } catch (error) {
@@ -243,60 +245,66 @@ export class PipelineService {
   }
 
   async createStage(
-    data: { name: string; color?: string; pipelineId: string },
-    organizationId: string,
-    txContext?: PrismaTransactionContext,
-  ): Promise<Stage> {
-    const executeAction = async (tx: PrismaTransactionContext) => {
-      const pipeline = await tx.pipeline.findFirst({
-        where: {
-          id: data.pipelineId,
-          OR: [
-            { organizationId },
-            { organizationId: 'local' },
-            { organizationId: '' },
-          ],
-        },
-        select: { id: true },
-      });
+  data: { 
+    name: string; 
+    color?: string; 
+    pipelineId: string;
+    outcome?: 'NONE' | 'WON' | 'LOST'; 
+  },
+  organizationId: string,
+  txContext?: PrismaTransactionContext,
+): Promise<Stage> {
+  const executeAction = async (tx: PrismaTransactionContext) => {
+    const pipeline = await tx.pipeline.findFirst({
+      where: {
+        id: data.pipelineId,
+        OR: [
+          { organizationId },
+          { organizationId: 'local' },
+          { organizationId: '' },
+        ],
+      },
+      select: { id: true },
+    });
 
-      if (!pipeline) {
-        throw new Error(
-          'Указанная воронка продаж не найдена в вашей организации',
-        );
-      }
+    if (!pipeline) {
+      throw new Error(
+        'Указанная воронка продаж не найдена в вашей организации',
+      );
+    }
 
-      const trimmedName = data.name.trim();
-      if (!trimmedName) {
-        throw new Error('Название колонки не может быть пустым');
-      }
+    const trimmedName = data.name.trim();
+    if (!trimmedName) {
+      throw new Error('Название колонки не может быть пустым');
+    }
 
-      const lastStage = await tx.stage.findFirst({
-        where: { pipelineId: data.pipelineId },
-        orderBy: { order: 'desc' },
-        select: { order: true },
-      });
+    const lastStage = await tx.stage.findFirst({
+      where: { pipelineId: data.pipelineId },
+      orderBy: { order: 'desc' },
+      select: { order: true },
+    });
 
-      const nextOrder = lastStage ? lastStage.order + 1 : 0;
+    const nextOrder = lastStage ? lastStage.order + 1 : 0;
 
-      return await tx.stage.create({
-        data: {
-          name: trimmedName,
-          color: data.color?.trim() || '#3b82f6',
-          order: nextOrder,
-          pipelineId: data.pipelineId,
-        },
-      });
-    };
+    return await tx.stage.create({
+      data: {
+        name: trimmedName,
+        color: data.color?.trim() || '#3b82f6',
+        order: nextOrder,
+        pipelineId: data.pipelineId,
+        outcome: data.outcome ?? 'NONE', 
+      },
+    });
+  };
 
-    return txContext
-      ? executeAction(txContext)
-      : await this.prisma.$transaction(async (tx) => executeAction(tx));
-  }
+  return txContext
+    ? executeAction(txContext)
+    : await this.prisma.$transaction(async (tx) => executeAction(tx));
+}
   
    async getOrganizationPipelinesWithCounts(organizationId: string) {
   return this.prisma.pipeline.findMany({
-    where: { organizationId },
+    where: { organizationId, isInbox: false,  },
     orderBy: { createdAt: 'asc' },
     include: {
       _count: {
@@ -312,51 +320,58 @@ export class PipelineService {
 }
 
   async updateStage(
-    stageId: string,
-    data: { name?: string; color?: string, autoTaskTitle?: string | null;
-    autoTaskDays?: number | null; },
-    organizationId: string,
-    txContext?: PrismaTransactionContext,
-  ): Promise<Stage> {
-    const client = txContext || this.prisma;
+  stageId: string,
+  data: { 
+    name?: string; 
+    color?: string;
+    autoTaskTitle?: string | null;
+    autoTaskDays?: number | null;
+    outcome?: 'NONE' | 'WON' | 'LOST'; 
+  },
+  organizationId: string,
+  txContext?: PrismaTransactionContext,
+): Promise<Stage> {
+  const client = txContext || this.prisma;
 
-    const stage = await client.stage.findFirst({
-      where: {
-        id: stageId,
-        pipeline: {
-          OR: [
-            { organizationId },
-            { organizationId: 'local' },
-            { organizationId: '' },
-          ],
-        },
+  const stage = await client.stage.findFirst({
+    where: {
+      id: stageId,
+      pipeline: {
+        OR: [
+          { organizationId },
+          { organizationId: 'local' },
+          { organizationId: '' },
+        ],
       },
-      select: { id: true },
-    });
+    },
+    select: { id: true },
+  });
 
-    if (!stage) {
-      throw new Error('Этап воронки не найден или доступ к нему ограничен');
-    }
-
-    let updatedName: string | undefined;
-    if (data.name !== undefined) {
-      updatedName = data.name.trim();
-      if (!updatedName) {
-        throw new Error(
-          'Название колонки при обновлении не может быть пустым',
-        );
-      }
-    }
-
-    return await client.stage.update({
-      where: { id: stageId },
-      data: {
-        name: updatedName,
-        color: data.color?.trim() || undefined, autoTaskTitle: data.autoTaskTitle !== undefined ? data.autoTaskTitle : undefined,
-    autoTaskDays: data.autoTaskDays !== undefined ? data.autoTaskDays : undefined,
-      },
-    });
+  if (!stage) {
+    throw new Error('Этап воронки не найден или доступ к нему ограничен');
   }
+
+  let updatedName: string | undefined;
+  if (data.name !== undefined) {
+    updatedName = data.name.trim();
+    if (!updatedName) {
+      throw new Error(
+        'Название колонки при обновлении не может быть пустым',
+      );
+    }
+  }
+
+  return await client.stage.update({
+    where: { id: stageId },
+    data: {
+      name: updatedName,
+      color: data.color?.trim() || undefined,
+      autoTaskTitle: data.autoTaskTitle !== undefined ? data.autoTaskTitle : undefined,
+      autoTaskDays: data.autoTaskDays !== undefined ? data.autoTaskDays : undefined,
+      ...(data.outcome !== undefined && { outcome: data.outcome }),
+    },
+  });
+}
 
   async deleteStage(
     stageId: string,

@@ -33,6 +33,7 @@ export async function deletePipelineAction(pipelineId: string) {
   try {
     const deletedPipeline = await pipelineService.delete(pipelineId, organizationId);
     revalidatePath('/dashboard');
+    revalidatePath('/pipelines');
     return { success: true, data: deletedPipeline };
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'Ошибка СУБД';

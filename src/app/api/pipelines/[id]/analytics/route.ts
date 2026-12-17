@@ -31,7 +31,15 @@ export async function GET(
       return NextResponse.json({ error: 'Воронка пуста' }, { status: 404 });
     }
 
-    const finalStage = stages[stages.length - 1];
+    const wonStage = stages.find((s) => s.outcome === 'WON');
+    const lostStage = stages.find((s) => s.outcome === 'LOST');
+
+    if (!wonStage) {
+      return NextResponse.json(
+        { error: 'В воронке не настроен этап успеха (outcome = WON). Настройте этап в воронке перед просмотром аналитики.' },
+        { status: 400 },
+      );
+    }
 
     const deals = await prisma.deal.findMany({
       where: {
@@ -71,6 +79,7 @@ export async function GET(
         id: stage.id,
         name: stage.name,
         order: stage.order,
+        outcome: stage.outcome, 
         count,
         totalBudget: sumBudgetRub(stageDeals),
         percentage: totalDeals > 0 ? Math.round((count / totalDeals) * 100) : 0,
@@ -80,28 +89,34 @@ export async function GET(
     const channelStats = [...dealsByChannel.entries()]
       .map(([channel, chDeals]) => {
         const totalInChannel = chDeals.length;
-        const successInChannel = chDeals.filter((d) => d.stageId === finalStage.id).length;
+        const successInChannel = chDeals.filter((d) => d.stageId === wonStage.id).length;
+        const lostInChannel = lostStage
+          ? chDeals.filter((d) => d.stageId === lostStage.id).length
+          : 0;
         return {
           channel: channel ?? 'NOT_SPECIFIED',
           total: totalInChannel,
           success: successInChannel,
+          lost: lostInChannel, 
           conversion: totalInChannel > 0 ? Math.round((successInChannel / totalInChannel) * 100) : 0,
           totalBudget: sumBudgetRub(chDeals),
         };
       })
       .filter((c) => c.total > 0);
 
-    const successDeals = deals.filter((d) => d.stageId === finalStage.id);
+    const successDeals = deals.filter((d) => d.stageId === wonStage.id);
     const successCount = successDeals.length;
     const successBudget = sumBudgetRub(successDeals);
     const avgCheck = successCount > 0 ? successBudget / successCount : 0;
+
+    const lostDeals = lostStage
+      ? deals.filter((d) => d.stageId === lostStage.id).length
+      : 0;
 
     const bestChannel = channelStats.reduce<null | (typeof channelStats)[number]>(
       (max, current) => (current.conversion > (max?.conversion ?? -1) ? current : max),
       null,
     );
-
-    const lostDeals = totalDeals - successCount;
 
     return NextResponse.json({
       totalDeals,
@@ -109,7 +124,8 @@ export async function GET(
       successBudget,
       avgCheck,
       lostDeals,
-      finalStageName: finalStage.name,
+      wonStageName: wonStage.name, 
+      lostStageName: lostStage?.name ?? null, 
       stages: stageStats,
       channels: channelStats,
       bestChannel,

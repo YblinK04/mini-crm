@@ -12,6 +12,15 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Award, XCircle, ArrowRight } from 'lucide-react';
 
 const HEX_COLOR_REGEX = /^#([0-9A-F]{3}|[0-9A-F]{6})$/i;
 const DEFAULT_STAGE_COLOR = '#3b82f6';
@@ -23,6 +32,7 @@ interface EditStageDialogProps {
   initialColor: string | null;
   initialAutoTaskTitle?: string | null;
   initialAutoTaskDays?: number | null;
+  initialOutcome?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -34,6 +44,7 @@ export function EditStageDialog({
   initialColor,
   initialAutoTaskTitle = null,
   initialAutoTaskDays = null,
+  initialOutcome = 'NONE',
   open,
   onOpenChange,
 }: EditStageDialogProps) {
@@ -44,6 +55,7 @@ export function EditStageDialog({
   const [autoTaskDays, setAutoTaskDays] = useState(
     initialAutoTaskDays?.toString() || '',
   );
+  const [outcome, setOutcome] = useState(initialOutcome);
 
   useEffect(() => {
     if (open) {
@@ -51,8 +63,9 @@ export function EditStageDialog({
       setEditColor(initialColor || DEFAULT_STAGE_COLOR);
       setAutoTaskTitle(initialAutoTaskTitle || '');
       setAutoTaskDays(initialAutoTaskDays?.toString() || '');
+      setOutcome(initialOutcome);
     }
-  }, [open, initialName, initialColor, initialAutoTaskTitle, initialAutoTaskDays]);
+  }, [open, initialName, initialColor, initialAutoTaskTitle, initialAutoTaskDays, initialOutcome]);
 
   const handleEditStageSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -92,6 +105,7 @@ export function EditStageDialog({
         color: validatedColor,
         autoTaskTitle: trimmedAutoTitle || null,
         autoTaskDays: parsedDays,
+        outcome,
       },
       {
         onSuccess: () => onOpenChange(false),
@@ -156,6 +170,46 @@ export function EditStageDialog({
                 autoComplete="off"
               />
             </div>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-[10px] font-black uppercase text-muted-foreground/50 tracking-widest block mb-1">
+              Исход этапа
+            </Label>
+            <Select
+              value={outcome || 'NONE'}
+              onValueChange={(v) => setOutcome(v)}
+              disabled={updateStage.isPending}
+            >
+              <SelectTrigger className="h-10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="NONE">
+                  <span className="flex items-center gap-2">
+                    <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                    Обычный этап (в работе)
+                  </span>
+                </SelectItem>
+                <SelectItem value="WON">
+                  <span className="flex items-center gap-2">
+                    <Award className="h-3.5 w-3.5 text-emerald-600" />
+                    Успех (сделка выиграна)
+                  </span>
+                </SelectItem>
+                <SelectItem value="LOST">
+                  <span className="flex items-center gap-2">
+                    <XCircle className="h-3.5 w-3.5 text-red-600" />
+                    Отказ (сделка проиграна)
+                  </span>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-[10px] text-muted-foreground leading-relaxed">
+              {outcome === 'WON' && '✅ Сделки на этом этапе считаются успешными в аналитике.'}
+              {outcome === 'LOST' && '❌ Сделки на этом этапе считаются проигранными. Не считаются зависшими.'}
+              {outcome === 'NONE' && '➡️ Промежуточный этап — сделки ещё в работе.'}
+            </p>
           </div>
 
           <div className="pt-4 border-t border-muted/20 space-y-3">

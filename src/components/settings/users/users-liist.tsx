@@ -28,7 +28,7 @@ interface UserRow {
   id: string;
   email: string;
   name: string | null;
-  role: 'OWNER' | 'ADMIN' | 'MANAGER';
+  role: 'OWNER' | 'ADMIN' | 'MANAGER' | 'VIEWER'; 
   isActive: boolean;
   createdAt: string;
 }
@@ -37,6 +37,7 @@ const ROLE_LABEL: Record<UserRow['role'], string> = {
   OWNER: 'Владелец',
   ADMIN: 'Администратор',
   MANAGER: 'Менеджер',
+  VIEWER: 'Наблюдатель',
 };
 
 export function UsersList({ currentUserId }: { currentUserId: string }) {
@@ -114,7 +115,7 @@ export function UsersList({ currentUserId }: { currentUserId: string }) {
         </p>
         <Button onClick={() => setCreateOpen(true)} size="sm">
           <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
-          Добавить менеджера
+          Добавить сотрудника
         </Button>
       </div>
 
