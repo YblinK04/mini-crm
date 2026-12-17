@@ -14,7 +14,7 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PRISMA_HIDE_UPDATE_MESSAGE=1
 
-# Копируем package.json И папку prisma ДО npm ci (для кэширования)
+# Копируем package.json И папку prisma ДО npm ci
 COPY package.json package-lock.json ./
 COPY prisma ./prisma/
 
@@ -26,7 +26,7 @@ COPY . .
 # Сборка Next.js
 RUN npm run build
 
-# Удаляем devDependencies (~500MB) и очищаем кэш
+# Удаляем devDependencies (~500MB)
 RUN npm prune --omit=dev && npm cache clean --force
 
 # Удаляем build cache Next.js (экономит ~100MB)
@@ -47,8 +47,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
-ENV UPLOAD_DIR=/app/uploads
+ENV HOSTNAME=0.0.0.0
+ENV UPLOAD_DIR=/app/uploads 
 
 # Non-root пользователь
 RUN groupadd --system --gid 1001 nodejs && \
@@ -57,13 +57,20 @@ RUN groupadd --system --gid 1001 nodejs && \
 # Создаём папку uploads и назначаем права ДО переключения на пользователя nextjs
 RUN mkdir -p /app/uploads && chown -R nextjs:nodejs /app/uploads
 
-# Копируем ТОЛЬКО необходимое из builder (оптимизация для standalone)
+# Копируем артефакты из builder
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
+COPY --from=builder --chown=nextjs:nodejs /app/next.config.ts ./next.config.ts
+COPY --from=builder --chown=nextjs:nodejs /app/tsconfig.json ./tsconfig.json
+COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
+
+# Prisma CLI устанавливаем глобально
+RUN npm install -g npm@latest
+RUN npm install -g prisma
+RUN npm cache clean --force
 
 # Entrypoint
 COPY --chown=nextjs:nodejs docker/entrypoint.sh /entrypoint.sh
@@ -77,5 +84,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
     CMD curl -fsS "http://localhost:${PORT}/api/health" || exit 1
 
-# В режиме standalone запускаем напрямую server.js
 ENTRYPOINT ["/entrypoint.sh"]
