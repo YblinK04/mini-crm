@@ -54,8 +54,7 @@ export async function GET(
         },
         messages: {
           where: {
-            channel: 'WEB',
-            externalChatId: token,
+            deal: { publicToken: token },
           },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: MAX_MESSAGES,
