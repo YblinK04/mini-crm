@@ -1,5 +1,5 @@
 # ══════════════════════════════════════════════════════════════
-# Stage 1: builder — установка, генерация Prisma, сборка Next.js
+# Stage 1: builder — установка, генерация Prisma, проверка типов, сборка Next.js
 # ══════════════════════════════════════════════════════════════
 FROM node:22-slim AS builder
 
@@ -20,13 +20,25 @@ COPY prisma ./prisma/
 
 RUN npm ci
 
+# Сохраняем точную версию Prisma CLI (из lock-файла через node_modules),
+# чтобы в runner поставить ровно её, а не «последнюю 7.x».
+# Делаем это ДО `npm prune --omit=dev`, пока prisma ещё в node_modules.
 RUN node -p "require('prisma/package.json').version" > /tmp/prisma-version
 
 # Копируем остальной проект
 COPY . .
 
-# Сборка Next.js
-RUN npm run build
+
+RUN npx prisma generate
+
+# 2. Проверка типов — отдельный шаг, отдельный пик памяти.
+#    Если типы сломаны — сборка упадёт здесь с понятной ошибкой,
+#    а не через 15 минут в конце next build.
+RUN npx tsc --noEmit
+
+# 3. Сборка Next.js — без встроенного tsc (typescript.ignoreBuildErrors: true
+#    в next.config.ts), поэтому идёт быстрее и ест меньше памяти.
+RUN npx next build
 
 # Удаляем devDependencies (~500MB)
 RUN npm prune --omit=dev && npm cache clean --force
@@ -69,8 +81,6 @@ COPY --from=builder --chown=nextjs:nodejs /app/next.config.ts ./next.config.ts
 COPY --from=builder --chown=nextjs:nodejs /app/tsconfig.json ./tsconfig.json
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 
-# Prisma CLI устанавливаем глобально — версия ровно как в проекте.
-# Версия берётся из /tmp/prisma-version (сохранена в builder из node_modules).
 COPY --from=builder /tmp/prisma-version /tmp/prisma-version
 RUN PRISMA_VERSION=$(cat /tmp/prisma-version) \
     && echo "Installing prisma@${PRISMA_VERSION}" \
