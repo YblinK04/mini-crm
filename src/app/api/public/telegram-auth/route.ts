@@ -68,22 +68,6 @@ function validateTelegramInitData(initData: string, botToken: string): boolean {
 }
 
 export async function POST(req: Request) {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    req.headers.get('x-real-ip') ??
-    'unknown';
-
-  const rateStatus = rateLimiter.check(`telegram-auth:${ip}`, 10, 60_000);
-  if (rateStatus.limited) {
-    return NextResponse.json(
-      { error: 'Слишком много попыток. Попробуйте позже.' },
-      { 
-        status: 429,
-        headers: { 'Retry-After': String(rateStatus.retryAfterSec) }
-      },
-    );
-  }
-
   const body = await req.json().catch(() => null);
   const parsed = AuthSchema.safeParse(body);
   
@@ -93,6 +77,21 @@ export async function POST(req: Request) {
   }
 
   const { initData, userData } = parsed.data;
+
+  const rateStatus = rateLimiter.check(
+    `telegram-auth:${userData.telegramId}`, 
+    10, 
+    60_000
+  );
+  if (rateStatus.limited) {
+    return NextResponse.json(
+      { error: 'Слишком много попыток. Попробуйте позже.' },
+      { 
+        status: 429,
+        headers: { 'Retry-After': String(rateStatus.retryAfterSec) }
+      },
+    );
+  }
   
   const settings = await getSettings();
   if (!settings) {
@@ -109,11 +108,7 @@ export async function POST(req: Request) {
   }
 
   if (!validateTelegramInitData(initData, settings.telegramBotToken)) {
-    console.error('[TELEGRAM_AUTH] Invalid initData signature - possible attack attempt', {
-      telegramIdHash: createHash('sha256').update(userData.telegramId).digest('hex').slice(0, 8),
-      username: userData.username ? '***' : undefined,
-      ip,
-    });
+    console.error('[TELEGRAM_AUTH] Invalid initData signature');
     return NextResponse.json(
       { error: 'Неверная подпись данных. Откройте приложение через Telegram-бота.' },
       { status: 401 }
@@ -144,12 +139,6 @@ export async function POST(req: Request) {
       },
     });
 
-    console.log('[TELEGRAM_AUTH] Contact upserted:', {
-      contactId: contact.id,
-      telegramIdHash: createHash('sha256').update(telegramId).digest('hex').slice(0, 8),
-      organizationId: settings.organizationId,
-    });
-
     let deal = await prisma.deal.findFirst({
       where: {
         organizationId: settings.organizationId,
@@ -175,22 +164,20 @@ export async function POST(req: Request) {
           stageId: firstStage.id,
           title: `Заявка из Mini App: ${firstName || 'Клиент'}`,
           contacts: { connect: { id: contact.id } },
-          channel: 'WEB',
+          channel: 'CRM_CHAT',  
           source: 'Mini App',
         },
         select: { id: true, publicToken: true, publicTokenExpiresAt: true },
-      });
-
-      console.log('[TELEGRAM_AUTH] New deal created:', {
-        dealId: deal.id,
-        contactId: contact.id,
       });
     }
 
     let token = deal.publicToken;
     const tokenExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-    if (!token || (deal.publicTokenExpiresAt && deal.publicTokenExpiresAt < new Date())) {
+    const isTokenExpired = !deal.publicTokenExpiresAt || 
+                           deal.publicTokenExpiresAt < new Date();
+
+    if (!token || isTokenExpired) {
       token = randomBytes(32).toString('base64url');
       
       await prisma.deal.update({
@@ -200,8 +187,6 @@ export async function POST(req: Request) {
           publicTokenExpiresAt: tokenExpiresAt,
         },
       });
-
-      console.log('[TELEGRAM_AUTH] Token generated/refreshed for deal:', deal.id);
     }
 
     return NextResponse.json({
@@ -212,8 +197,6 @@ export async function POST(req: Request) {
     console.error('[TELEGRAM_AUTH_ERROR]', {
       error: error instanceof Error ? error.message : String(error),
       telegramIdHash: createHash('sha256').update(userData.telegramId).digest('hex').slice(0, 8),
-      organizationId: settings.organizationId,
-      ip,
     });
     
     return NextResponse.json(

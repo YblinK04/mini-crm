@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Script from 'next/script';
 import { PublicChat } from '@/components/chat/public/PublicChat';
 import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
@@ -36,8 +36,9 @@ declare global {
 }
 
 const TOKEN_CACHE_KEY = 'mini_app_token';
-const TOKEN_CACHE_TTL = 5 * 60 * 1000; 
-const AUTH_TIMEOUT_MS = 10_000; 
+const TOKEN_CACHE_TTL = 5 * 60 * 1000;
+const AUTH_TIMEOUT_MS = 10_000;
+const TELEGRAM_WAIT_TIMEOUT_MS = 5_000;
 
 interface CachedToken {
   token: string;
@@ -77,6 +78,20 @@ export default function MiniAppPage() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [retryCount, setRetryCount] = useState(0);
+  
+  const waitForTelegramTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const authTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (waitForTelegramTimeoutRef.current) {
+        clearTimeout(waitForTelegramTimeoutRef.current);
+      }
+      if (authTimeoutRef.current) {
+        clearTimeout(authTimeoutRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const cached = getCachedToken();
@@ -114,6 +129,7 @@ export default function MiniAppPage() {
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS);
+    authTimeoutRef.current = timeoutId; 
 
     try {
       const res = await fetch('/api/public/telegram-auth', {
@@ -132,6 +148,7 @@ export default function MiniAppPage() {
       });
 
       clearTimeout(timeoutId);
+      authTimeoutRef.current = null;
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
@@ -144,7 +161,8 @@ export default function MiniAppPage() {
       setToken(data.token);
       setIsLoading(false);
     } catch (err: unknown) {
-      clearTimeout(timeoutId); 
+      clearTimeout(timeoutId);
+      authTimeoutRef.current = null;
 
       const message =
         err instanceof Error
@@ -160,22 +178,43 @@ export default function MiniAppPage() {
   }, []);
 
   useEffect(() => {
-    if (token) return;
+    if (token) return; 
+
+    let cancelled = false;
 
     const waitForTelegram = () => {
+      if (cancelled) return;
+
       if (window.Telegram?.WebApp) {
         authenticate();
       } else {
-        setTimeout(waitForTelegram, 100);
+        waitForTelegramTimeoutRef.current = setTimeout(waitForTelegram, 100);
       }
     };
 
+    const telegramTimeout = setTimeout(() => {
+      if (!window.Telegram?.WebApp) {
+        cancelled = true;
+        setError('Не удалось загрузить Telegram WebApp. Проверьте подключение к интернету.');
+        setIsLoading(false);
+      }
+    }, TELEGRAM_WAIT_TIMEOUT_MS);
+
     waitForTelegram();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(telegramTimeout);
+      if (waitForTelegramTimeoutRef.current) {
+        clearTimeout(waitForTelegramTimeoutRef.current);
+      }
+    };
   }, [authenticate, token, retryCount]);
 
   const handleRetry = () => {
     setError(null);
     setIsLoading(true);
+    setToken(null); 
     setRetryCount((prev) => prev + 1);
   };
 
