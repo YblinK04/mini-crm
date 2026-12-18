@@ -79,6 +79,7 @@ export async function POST(request: Request): Promise<Response> {
           priority: 'MEDIUM',
           publicToken,
           source: source || null, 
+          originIsInbox: true, 
           contacts: { connect: { id: contact.id } },
         },
       });

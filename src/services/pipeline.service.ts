@@ -101,7 +101,7 @@ export class PipelineService {
       { name: 'Ожидание оплаты', color: '#ec4899', order: 3, outcome: 'NONE' },
       { name: 'Успешно реализовано', color: '#10b981', order: 4, outcome: 'WON' },   // <--- WON
       { name: 'Отказ', color: '#ef4444', order: 5, outcome: 'LOST' },  // <--- LOST
-];
+] as const;
 
       await tx.stage.createMany({
         data: defaultStages.map((stage) => ({

@@ -43,7 +43,7 @@ export async function GET(request: Request) {
       prisma.deal.count({
         where: {
           organizationId,
-          pipeline: { isInbox: true },
+          originIsInbox: true,
           archivedAt: null,
           createdAt: { gte: since },
         },
@@ -58,12 +58,7 @@ export async function GET(request: Request) {
     ]);
 
     return NextResponse.json(
-      {
-        period,
-        inInboxNow,
-        incomingInPeriod,
-        totalCreatedInPeriod,
-      },
+      { period, inInboxNow, incomingInPeriod, totalCreatedInPeriod },
       { headers: { 'Cache-Control': 'no-store' } },
     );
   } catch (error) {

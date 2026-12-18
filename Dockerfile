@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Отключаем телеметрию и сообщения обновлений
+# Отключаем телеметрию и сообщения об обновлений
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PRISMA_HIDE_UPDATE_MESSAGE=1
 
@@ -19,6 +19,8 @@ COPY package.json package-lock.json ./
 COPY prisma ./prisma/
 
 RUN npm ci
+
+RUN node -p "require('prisma/package.json').version" > /tmp/prisma-version
 
 # Копируем остальной проект
 COPY . .
@@ -67,10 +69,14 @@ COPY --from=builder --chown=nextjs:nodejs /app/next.config.ts ./next.config.ts
 COPY --from=builder --chown=nextjs:nodejs /app/tsconfig.json ./tsconfig.json
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 
-# Prisma CLI устанавливаем глобально
-RUN npm install -g npm@latest
-RUN npm install -g prisma
-RUN npm cache clean --force
+# Prisma CLI устанавливаем глобально — версия ровно как в проекте.
+# Версия берётся из /tmp/prisma-version (сохранена в builder из node_modules).
+COPY --from=builder /tmp/prisma-version /tmp/prisma-version
+RUN PRISMA_VERSION=$(cat /tmp/prisma-version) \
+    && echo "Installing prisma@${PRISMA_VERSION}" \
+    && npm install -g "prisma@${PRISMA_VERSION}" \
+    && rm /tmp/prisma-version \
+    && npm cache clean --force
 
 # Entrypoint
 COPY --chown=nextjs:nodejs docker/entrypoint.sh /entrypoint.sh

@@ -76,6 +76,12 @@ interface UseEditDealFormOptions {
   isPending?: boolean;
 }
 
+const normalizeChannel = (v: string | null | undefined): string | null => {
+  if (v === 'WEB' || v === 'web') return 'CRM_CHAT';
+  if (v === 'MAX' || v === 'max') return 'TELEGRAM';
+  return v ?? null;
+};
+
 export function useEditDealForm({
   deal,
   open,
@@ -107,7 +113,7 @@ export function useEditDealForm({
       companyId: deal?.companyId || null,
       contactIds: deal?.contacts?.map((c) => c.id) || [],
       customFieldsArray: mapDbFieldsToFieldsArray(deal?.customFields),
-      channel: deal?.channel || null,
+      channel: normalizeChannel(deal?.channel), 
     },
     mode: 'onChange',
   });
@@ -129,7 +135,7 @@ export function useEditDealForm({
         companyId: deal.companyId || null,
         contactIds: deal.contacts?.map((c) => c.id) || [],
         customFieldsArray: mapDbFieldsToFieldsArray(deal.customFields),
-        channel: deal.channel || null,
+        channel: normalizeChannel(deal.channel), 
       });
     }
   }, [open, deal?.id]);

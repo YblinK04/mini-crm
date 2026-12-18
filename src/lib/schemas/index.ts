@@ -227,8 +227,14 @@ export const CreateDealSchema = z.object({
 
 export const UpdateDealSchema = CreateDealSchema.partial().extend({
   id: z.string().cuid('Некорректный формат ID сделки'),
-  channel: z.enum(['TELEGRAM', 'WHATSAPP', 'PHONE', 'MEETING', 'CRM_CHAT']).optional().nullable(),
-
+  channel: z.preprocess(
+    (val) => {
+      if (val === 'WEB' || val === 'web') return 'CRM_CHAT';
+      if (val === 'MAX' || val === 'max') return 'TELEGRAM';
+      return val;
+    },
+    z.enum(['TELEGRAM', 'WHATSAPP', 'PHONE', 'MEETING', 'CRM_CHAT']).optional().nullable(),
+  ),
 });
 
 export const MoveDealSchema = z.object({

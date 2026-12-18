@@ -210,6 +210,7 @@ async function findOrCreateDealForContactInner(
       source: sourceMap[channel] || channel,
       budget: 0,
       priority: 'MEDIUM',
+      originIsInbox: true,
     },
     select: { id: true },
   });
