@@ -1,0 +1,54 @@
+{
+  "name": "RealCRM",
+  "short_name": "RealCRM",
+  "description": "CRM для управления лидами и сделками",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "lang": "ru",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/crm-icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/crm-icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/crm-icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/crm-icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Новая сделка",
+      "short_name": "Сделка",
+      "url": "/dashboard?new=deal",
+      "icons": [{ "src": "/crm-icons/icon-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Чаты",
+      "short_name": "Чаты",
+      "url": "/inbox",
+      "icons": [{ "src": "/crm-icons/icon-96.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ]
+}

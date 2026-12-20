@@ -14,6 +14,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
+import { InstallPwaButton } from '@/components/pwa/InstallPwaButton';
+
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { LogOut, Settings, User, Menu, Loader2 } from 'lucide-react';
 import Link from 'next/link';
@@ -52,6 +54,7 @@ export function Header({ user }: HeaderProps) {
 
   return (
     <header className="flex h-14 items-center justify-between border-b bg-card/50 backdrop-blur-md px-3 md:px-6 sticky top-0 z-40 w-full gap-2 md:gap-4">
+
       <div className="flex items-center">
         <Button
           type="button"
@@ -69,6 +72,8 @@ export function Header({ user }: HeaderProps) {
         <NotificationsPopover />
 
         <ModeToggle />
+
+        <InstallPwaButton />
 
         <div className="h-6 w-[1px] bg-border mx-0.5 hidden sm:block" />
 
