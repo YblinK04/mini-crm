@@ -61,6 +61,7 @@ export function useDealMutations(pipelineId: string) {
   const rollbackOptimisticAction = useDealStore((state) => state.rollbackOptimisticAction);
   const updateDealIdInState = useDealStore((state) => state.updateDealIdInState);
   const setPipelineData = useDealStore((state) => state.setPipelineData);
+  const clearBackup = useDealStore((state) => state.clearBackup); // ← ДОБАВЛЕНО
 
   type ExpectedPipelineData = Parameters<typeof setPipelineData>[0];
 
@@ -155,6 +156,9 @@ export function useDealMutations(pipelineId: string) {
       if (isPipelineData(freshData)) {
         setPipelineData(freshData);
       }
+      
+      clearBackup(); 
+      
       router.refresh();
     },
   });
@@ -218,6 +222,9 @@ export function useDealMutations(pipelineId: string) {
       if (isPipelineData(freshData)) {
         setPipelineData(freshData);
       }
+      
+      clearBackup(); 
+      
       router.refresh();
     },
   });
@@ -277,6 +284,9 @@ export function useDealMutations(pipelineId: string) {
       if (isPipelineData(freshData)) {
         setPipelineData(freshData);
       }
+      
+      clearBackup(); 
+      
       router.refresh();
     },
   });

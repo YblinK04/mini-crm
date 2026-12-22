@@ -94,7 +94,6 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
           !isDragging && isStuck && 'border-destructive/60 ring-1 ring-destructive/30 shadow-sm shadow-destructive/10',
         )}
       >
-        {/* ✅ ИСПРАВЛЕНО: Одна чистая кнопка с правильными классами видимости для мобилок и десктопа */}
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); setHistoryOpen(true); }}

@@ -77,12 +77,12 @@ export const useDealStore = create<DealStoreState>()(
         set(
           (state) => {
             if (state.isDragging) return {};
-            if (state.backupStages) return {};
             return {
               pipelineId: data.id,
               stages: data.stages,
               isLoading: false,
               error: null,
+              backupStages: null, 
             };
           },
           false,
