@@ -40,7 +40,7 @@ const SECTIONS: SettingsSection[] = [
     href: '/settings/messengers',
     icon: MessageSquare,
     title: 'Мессенджеры',
-    description: 'Telegram, MAX, интеграции',
+    description: 'Telegram интеграции',
   },
   {
     href: '/settings/branding', 

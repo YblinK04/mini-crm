@@ -47,8 +47,9 @@ export function MessengerSettingsForm() {
       
       toast.success(`Бот @${data.bot.username} успешно настроен как Mini App!`);
       setMiniAppToken('');
-    } catch (e: any) {
-      toast.error(e.message);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Неизвестная ошибка при настройке Mini App';
+      toast.error(message);
     } finally {
       setIsSettingUp(false);
     }
