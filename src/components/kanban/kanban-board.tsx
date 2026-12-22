@@ -31,27 +31,34 @@ export default function KanbanBoard({
 
   const [isStageDialogOpen, setIsStageDialogOpen] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
-  
+
   const boardRef = useRef<HTMLDivElement>(null);
 
+  
   useEffect(() => {
-    if (initialData) {
+    if (!initialData) return;
+
+    if (stages.length === 0) {
       setPipelineData(initialData as any);
-      setIsInitialized(true);
     }
-  }, [initialData, setPipelineData]);
+
+    setIsInitialized(true);
+  }, [initialData, stages.length, setPipelineData]);
 
   useEffect(() => {
     if (!isInitialized || !initialOpenDealId || !openDealForEdit) return;
 
-    const deal = initialData.stages
-      .flatMap((s) => s.deals)
-      .find((d) => d.id === initialOpenDealId);
+    const dealsSource =
+      stages.length > 0
+        ? stages.flatMap((s) => s.deals)
+        : initialData.stages.flatMap((s) => s.deals);
+
+    const deal = dealsSource.find((d) => d.id === initialOpenDealId);
 
     if (deal) {
       openDealForEdit(deal as any);
     }
-  }, [isInitialized, initialOpenDealId, initialData, openDealForEdit]);
+  }, [isInitialized, initialOpenDealId, stages, initialData, openDealForEdit]);
 
   const { handleDragOver, handleDragEnd } = useKanbanDnd(initialData.id);
   const sensors = useKanbanSensors();
@@ -67,7 +74,7 @@ export default function KanbanBoard({
     }
   };
 
-  if (!isInitialized || stages.length === 0) {
+  if (!isInitialized && stages.length === 0) {
     return (
       <div className="absolute inset-0 flex items-start gap-3 md:gap-4 overflow-x-auto pb-4 p-3 md:p-4 pr-8">
         {initialData.stages.map((stage, index) => (
@@ -83,7 +90,7 @@ export default function KanbanBoard({
 
   return (
     <div className="flex flex-col h-full w-full min-h-0">
-      
+
       <div className="md:hidden flex overflow-x-auto gap-2 p-3 pb-2 shrink-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:'none'] [scrollbar-width:'none']">
         {stages.map((stage) => (
           <Button
@@ -93,8 +100,8 @@ export default function KanbanBoard({
             className="shrink-0 rounded-full text-xs bg-muted/50 border-none"
             onClick={() => scrollToStage(stage.id)}
           >
-            <span 
-              className="w-2 h-2 rounded-full mr-1.5" 
+            <span
+              className="w-2 h-2 rounded-full mr-1.5"
               style={{ backgroundColor: stage.color || undefined }}
             />
             {stage.name}
@@ -109,7 +116,7 @@ export default function KanbanBoard({
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
       >
-        <div 
+        <div
           ref={boardRef}
           className="flex-1 min-h-0 flex items-start gap-3 md:gap-4 overflow-x-auto pb-4 select-none scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent p-3 md:p-4 pr-8 snap-x snap-mandatory"
         >

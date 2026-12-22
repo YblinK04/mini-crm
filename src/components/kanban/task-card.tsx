@@ -6,10 +6,10 @@ import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
 import { type Deal } from '@/store/forms/useEditDealForm';
 import { EditDealDialog } from './edit-deal-dialog';
-import { DealActivityDialog } from './DealActivityDialog'; 
+import { DealActivityDialog } from './DealActivityDialog';
 import { useDealStore } from '@/store/useDealStore';
 import { useDealMutations } from '@/store/mutations/useDealMutations';
-import { Wallet, Building2, ArrowRightLeft, Clock, History } from 'lucide-react'; 
+import { Wallet, Building2, ArrowRightLeft, Clock, History } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,8 +39,10 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const stages = useDealStore((state) => state.stages);
-  
+
   const { updateDeal } = useDealMutations(deal.pipelineId);
+
+  const isTemp = deal.id.startsWith('client-');
 
   const {
     setNodeRef,
@@ -51,10 +53,14 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
     isDragging,
   } = useSortable({
     id: deal.id,
+    disabled: isTemp,
     data: { type: 'Deal', dealId: deal.id, stageId: deal.stageId, index },
   });
 
-  const style = { transform: CSS.Transform.toString(transform), transition };
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
   const displayBudget = (deal.budget || 0) / 100;
   const currentPriority = CRM_PRIORITY_CONFIG[deal.priority] || CRM_PRIORITY_CONFIG.MEDIUM;
   const companyName = deal.company?.name;
@@ -68,13 +74,16 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
 
   const handleMoveDeal = useCallback(
     (targetStageId: string) => {
+      if (isTemp) {
+        return;
+      }
       updateDeal.mutate({
         id: deal.id,
         stageId: targetStageId,
         order: 0,
       });
     },
-    [deal.id, updateDeal],
+    [deal.id, isTemp, updateDeal],
   );
 
   const showStuckBadge = isStuck && !isDragging;
@@ -92,6 +101,7 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
           currentPriority.border,
           isDragging && 'opacity-30 border-dashed border-primary/50 shadow-none scale-95',
           !isDragging && isStuck && 'border-destructive/60 ring-1 ring-destructive/30 shadow-sm shadow-destructive/10',
+          isTemp && 'cursor-wait opacity-70',
         )}
       >
         <button
@@ -105,7 +115,7 @@ export function TaskCard({ deal, index, isStuck }: TaskCardProps) {
           <History className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        {availableStages.length > 0 && (
+        {availableStages.length > 0 && !isTemp && (
           <div className="absolute top-3 right-3 z-10">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
